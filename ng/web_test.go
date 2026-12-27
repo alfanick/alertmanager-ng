@@ -35,14 +35,17 @@ type testJournal struct {
 func (j *testJournal) Snapshot(context.Context) (chain.Status, error) {
 	return chain.Status{PendingNotifications: 2, PendingAcknowledgements: 1}, j.err
 }
+
 func (j *testJournal) Preview(context.Context, string) (int, error) {
 	j.previews++
 	return 1, j.err
 }
+
 func (j *testJournal) Acknowledge(context.Context, string) (bool, error) {
 	j.acks++
 	return j.acks == 1, j.err
 }
+
 func (j *testJournal) Recover(_ context.Context, name string) error {
 	j.recoveries++
 	if name != "email" {

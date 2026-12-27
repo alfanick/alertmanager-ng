@@ -62,7 +62,7 @@ func request(ctx context.Context, client *http.Client, method, endpoint string, 
 	restricted.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	resp, err := restricted.Do(req)
 	if err != nil {
-		return reply, 0, nil, errors.New("Pushover request failed")
+		return reply, 0, nil, errors.New("failed to send Pushover request")
 	}
 	defer resp.Body.Close()
 	// Never propagate response text, URLs or JSON parser errors to tracing.
@@ -107,7 +107,7 @@ func (n *Notifier) sendDelivery(ctx context.Context, d *notify.Delivery, paramet
 	}
 	if status != 0 && status != http.StatusOK {
 		reason := notify.GetFailureReasonFromStatusCode(status)
-		err := fmt.Errorf("Pushover HTTP %d", status)
+		err := fmt.Errorf("unexpected Pushover HTTP status %d", status)
 		if status == http.StatusTooManyRequests || status == http.StatusRequestTimeout || status >= 500 {
 			return notify.Retry(5*time.Second, err, reason)
 		}
@@ -120,7 +120,7 @@ func (n *Notifier) sendDelivery(ctx context.Context, d *notify.Delivery, paramet
 		return notify.Retry(5*time.Second, err, notify.RequestErrorReason)
 	}
 	if reply.Status != 1 {
-		return notify.Unrecoverable(errors.New("Pushover rejected notification"), notify.ConfigErrorReason)
+		return notify.Unrecoverable(errors.New("notification rejected by Pushover"), notify.ConfigErrorReason)
 	}
 	// A provider acceptance is final, even if its optional metadata is absent.
 	if receiptID.MatchString(reply.Receipt) {
@@ -145,7 +145,7 @@ func (n *Notifier) Receipt(ctx context.Context, id string, cancel bool) (acked, 
 		token = strings.TrimSpace(string(b))
 	}
 	if token == "" || strings.Contains(token, "{{") {
-		return false, false, errors.New("Pushover receipts require a static app token")
+		return false, false, errors.New("cannot check Pushover receipts without a static app token")
 	}
 	client, err := n.receiptClient()
 	if err != nil {
@@ -166,7 +166,7 @@ func (n *Notifier) Receipt(ctx context.Context, id string, cancel bool) (acked, 
 		return false, false, err
 	}
 	if status != http.StatusOK || reply.Status != 1 {
-		return false, false, fmt.Errorf("Pushover receipt rejected (HTTP %d)", status)
+		return false, false, fmt.Errorf("receipt rejected by Pushover (HTTP %d)", status)
 	}
 	return reply.Acknowledged == 1, reply.Expired == 1 || cancel, nil
 }
