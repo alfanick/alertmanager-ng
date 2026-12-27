@@ -61,7 +61,7 @@ require (
 	golang.org/x/mod v0.42.0
 	golang.org/x/net v0.64.0
 	golang.org/x/text v0.44.0
-	google.golang.org/grpc v1.84.0
+	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/telebot.v3 v3.3.8
 	modernc.org/sqlite v1.64.0
