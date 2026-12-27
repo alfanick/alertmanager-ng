@@ -602,8 +602,7 @@ func (s *stage) receipts(ctx context.Context, scope string, wake *schedule) (boo
 		if err = s.check(ctx, scope, r, wake); err != nil {
 			// Keep the group until cancellation succeeds or the provider's
 			// retry window ends. New alarms can still be sent meanwhile.
-			var retry pendingError
-			if errors.As(err, &retry) {
+			if _, ok := errors.AsType[pendingError](err); ok {
 				pending = true
 				continue
 			}

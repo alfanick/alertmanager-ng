@@ -129,7 +129,7 @@ func (s server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		result, err = s.store.Snapshot(r.Context())
 	case r.Method == http.MethodPost:
 		if len(r.Header.Values("Content-Type")) != 1 || r.Header.Get("Content-Type") != "application/json" {
-			http.Error(w, "Expected JSON", 415)
+			http.Error(w, "Expected JSON", http.StatusUnsupportedMediaType)
 			return
 		}
 		var in struct {
@@ -139,13 +139,13 @@ func (s server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		body := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 		body.DisallowUnknownFields()
 		if body.Decode(&in) != nil || body.Decode(&struct{}{}) != io.EOF {
-			http.Error(w, "Invalid request", 400)
+			http.Error(w, "Invalid request", http.StatusBadRequest)
 			return
 		}
 		switch r.URL.Path {
 		case "/api/recover":
 			if s.admin == "" || len(r.Header.Values("Origin")) != 0 || len(r.Header.Values("X-NG-Recovery")) != 1 || subtle.ConstantTimeCompare([]byte(s.admin), []byte(r.Header.Get("X-NG-Recovery"))) != 1 {
-				http.Error(w, "Recovery requires a configured operator token", 403)
+				http.Error(w, "Recovery requires a configured operator token", http.StatusForbidden)
 				return
 			}
 			if in.Receiver == "" || in.Token != "" {
@@ -154,18 +154,18 @@ func (s server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			err = s.store.Recover(r.Context(), in.Receiver)
 			if errors.Is(err, sql.ErrNoRows) {
-				http.Error(w, "Unknown receiver", 404)
+				http.Error(w, "Unknown receiver", http.StatusNotFound)
 				return
 			}
 			result = map[string]bool{"recovered": err == nil}
 		case "/api/preview", "/api/ack":
 			if s.origin == "" || len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != s.origin {
-				http.Error(w, "Invalid origin", 403)
+				http.Error(w, "Invalid origin", http.StatusForbidden)
 				return
 			}
 			raw, e := base64.RawURLEncoding.Strict().DecodeString(in.Token)
 			if e != nil || len(raw) != 32 || len(in.Token) != 43 || in.Receiver != "" {
-				http.Error(w, "Invalid link", 400)
+				http.Error(w, "Invalid link", http.StatusBadRequest)
 				return
 			}
 			if r.URL.Path == "/api/preview" {
@@ -186,7 +186,7 @@ func (s server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "Delivery journal unavailable", 503)
+		http.Error(w, "Delivery journal unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

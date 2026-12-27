@@ -121,7 +121,7 @@ func (r Receiver) integrations() (count int, resolved bool) {
 		}
 		count += f.Len()
 		if f.Len() == 1 && !f.Index(0).IsNil() {
-			if cfg, ok := f.Index(0).Interface().(interface{ SendResolved() bool }); ok {
+			if cfg, ok := reflect.TypeAssert[interface{ SendResolved() bool }](f.Index(0)); ok {
 				resolved = cfg.SendResolved()
 			}
 		}

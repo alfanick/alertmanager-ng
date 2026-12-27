@@ -131,6 +131,10 @@ func run() int {
 		return 1
 	}
 
+	// Stop both the application and memory limit refreshes on SIGINT or SIGTERM.
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+
 	if *memlimitEnable || ff.EnableAutoGOMEMLIMIT() {
 		if *memlimitRatio <= 0.0 || *memlimitRatio > 1.0 {
 			logger.Error("--auto-gomemlimit.ratio must be greater than 0 and less than or equal to 1.")
@@ -141,9 +145,9 @@ func run() int {
 			return 1
 		}
 
-		if _, err := memlimit.SetGoMemLimitWithOpts(
+		if _, err := memlimit.Set(
 			memlimit.WithRatio(*memlimitRatio),
-			memlimit.WithRefreshInterval(*memlimitRefreshInterval),
+			memlimit.WithRefreshInterval(ctx, *memlimitRefreshInterval),
 			memlimit.WithProvider(
 				memlimit.ApplyFallback(
 					memlimit.FromCgroup,
@@ -155,12 +159,6 @@ func run() int {
 			logger.Warn("automemlimit", "msg", "Failed to set GOMEMLIMIT automatically", "err", err)
 		}
 	}
-
-	// Translate OS signals into context cancellation (SIGINT/SIGTERM) and
-	// reload events (SIGHUP). The app package no longer touches signals
-	// directly so that it can be embedded in tests.
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
 
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)

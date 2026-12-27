@@ -35,6 +35,7 @@ linters:
       scope: toplevel
       exclude:
         - "^ ?This file is safe to edit"
+        - "^ ?SPDX-License-Identifier: Apache-2[.]0$"
         - "^ ?scheme value"
       period: true
       capital: true
