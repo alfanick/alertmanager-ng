@@ -1754,6 +1754,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
 github.com/cenkalti/backoff/v5 / LICENSE
+github.com/cenkalti/backoff/v7 / LICENSE
 
 The MIT License (MIT)
 
