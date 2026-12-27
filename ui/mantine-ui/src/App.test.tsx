@@ -1,3 +1,4 @@
+import { MantineThemeProvider } from '@mantine/core';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -25,7 +26,12 @@ describe('App routing', () => {
 
   it('provides navigation from the mobile menu', async () => {
     const user = userEvent.setup();
-    render(<App />);
+    // jsdom evaluates media queries at a fixed 1024px. Put that viewport below sm.
+    render(
+      <MantineThemeProvider theme={{ breakpoints: { sm: '65em' } }}>
+        <App />
+      </MantineThemeProvider>
+    );
 
     const menuButton = screen.getByRole('button', { name: 'Toggle navigation menu' });
     await user.click(menuButton);
@@ -36,6 +42,10 @@ describe('App routing', () => {
     const activeMenuItem = within(menu).getByRole('menuitem', { name: 'Alerts', hidden: true });
     expect(activeMenuItem).toHaveAttribute('aria-current', 'page');
     expect(activeMenuItem).toHaveClass(headerClasses.menuItem);
+    expect(within(menu).getByRole('menuitem', { name: 'Delivery', hidden: true })).toHaveAttribute(
+      'href',
+      '../ng/delivery'
+    );
     expect(
       within(menu).getByRole('menuitem', { name: 'Silences', hidden: true })
     ).toBeInTheDocument();
