@@ -188,7 +188,7 @@ datasources:
         "-e", "GF_ANALYTICS_CHECK_FOR_UPDATES=false",
         "-e", "GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false",
         "-e", "GF_PLUGINS_PREINSTALL_DISABLED=true",
-        "-e", "GF_UNIFIED_ALERTING_ENABLED=false",
+        "-e", "GF_PLUGINS_PUBLIC_KEY_RETRIEVAL_DISABLED=true",
         "docker.io/grafana/grafana:12.2.0",
     ):
         wait_for("Prometheus did not deliver vector(1)", lambda: not webhook.received.empty(), 60)
@@ -263,17 +263,18 @@ receivers:
 
     now = datetime.now(timezone.utc)
 
-    def fire(name):
+    def send(name, resolved=False):
+        end = datetime.now(timezone.utc) if resolved else now + timedelta(hours=1)
         request(base + "/api/v2/alerts", [{
             "labels": {"alertname": name}, "startsAt": now.isoformat(),
-            "endsAt": (now + timedelta(hours=1)).isoformat(),
+            "endsAt": end.isoformat(),
         }])
 
     def status():
         return get_json(base + "/ng/api/status")
 
     with running():
-        fire("Synthetic")
+        send("Synthetic")
         wait_for("SMTP fallback was not accepted", lambda: status()["pending_acknowledgements"] == 1)
         check(webhook.received.get_nowait() == "Synthetic", "primary was not attempted")
         body = smtp.received.get_nowait()
@@ -289,25 +290,40 @@ receivers:
             check(exc.code == 403, "expected a forbidden cross-origin POST")
         else:
             raise AssertionError("accepted cross-origin acknowledgement")
+        check(b"alertmanager_ng_delivery_fallbacks_total" in request(base + "/metrics"),
+              "missing fallback counter")
         print("PASS  HTTP 429 → SMTP fallback, private preview and origin validation", flush=True)
 
     with running():
-        fire("Synthetic")
+        send("Synthetic")
         snapshot = amtool("status")
         check(snapshot["pending_acknowledgements"] == 1, "pending acknowledgement lost on restart")
         check(any(row["receiver"] == "primary" and row.get("next_retry") for row in snapshot["receivers"]),
               "primary cooldown lost on restart")
         check(get_json(base + "/ng/api/ack", payload, Origin=ORIGIN)["acknowledged"], "confirmation failed")
         check(status()["pending_acknowledgements"] == 0, "confirmation not recorded")
+        check(not get_json(base + "/ng/api/ack", payload, Origin=ORIGIN)["acknowledged"],
+              "confirmation replay succeeded")
+        try:
+            request(base + "/ng/api/recover", {"receiver": "primary"})
+        except urllib.error.HTTPError as exc:
+            check(exc.code == 403, "expected recovery to require an operator credential")
+        else:
+            raise AssertionError("recovered without operator authorization")
         webhook.healthy.set()
         check(amtool("recover", "primary", "--token-file=" + str(key))["recovered"], "recovery failed")
         check(any(event["action"] == "recovered" for event in amtool("history")), "missing recovery audit")
-        fire("AfterRecovery")
+        send("AfterRecovery")
         wait_for("primary was not retried after recovery", lambda: not webhook.received.empty())
         check(webhook.received.get_nowait() == "AfterRecovery", "unexpected replay after restart")
         wait_for("successful delivery not committed", lambda: status()["pending_acknowledgements"] == 1)
         check(smtp.received.empty(), "SMTP was used after successful primary")
         print("PASS  Restart persistence, confirmation, amtool recovery and successful primary", flush=True)
+        send("Synthetic", resolved=True)
+        wait_for("resolution not sent to the accepting backup", lambda: not smtp.received.empty())
+        check("/ng/ack#" not in smtp.received.get_nowait(), "resolution carried an acknowledgement token")
+        check(webhook.received.empty(), "resolution went to the rejecting primary")
+        print("PASS  Resolution returned to the accepting backup without a new confirmation", flush=True)
         test_clients(root, base, webhook)
         check(smtp.received.empty(), "unexpected duplicate email")
 

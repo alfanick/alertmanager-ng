@@ -167,7 +167,13 @@ def plan(nightly=False):
     name = f"Rebase Alertmanager NG onto {tag}"
     if nightly:
         if bad:
-            raise RuntimeError(f"Upstream main replay conflicts: {bad}")
+            # Development head can diverge from the release branch. Make
+            # drift visible without marking independent stable runs as failed.
+            print("::warning::Upstream development replay needs review")
+            with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as summary:
+                summary.write("### Upstream development conflicts\n\n")
+                summary.write("\n".join(f"- `{path}`" for path in bad) + "\n")
+            return
         output(revision=commit(tree, head, new, name))
         return
     details = f"[Upstream comparison](https://github.com/{UPSTREAM}/compare/{old}...{new})\n\n"
