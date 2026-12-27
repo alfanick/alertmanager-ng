@@ -1,4 +1,5 @@
 // Copyright 2019 Prometheus Team
+// Modified by the Alertmanager NG contributors for persistent notification delivery.
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -21,6 +22,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	commoncfg "github.com/prometheus/common/config"
@@ -41,12 +43,13 @@ const (
 
 // Notifier implements a Notifier for Pushover notifications.
 type Notifier struct {
-	conf    *PushoverConfig
-	tmpl    *template.Template
-	logger  *slog.Logger
-	client  *http.Client
-	retrier *notify.Retrier
-	apiURL  string // for tests.
+	conf          *PushoverConfig
+	tmpl          *template.Template
+	logger        *slog.Logger
+	client        *http.Client
+	receiptClient func() (*http.Client, error)
+	retrier       *notify.Retrier
+	apiURL        string // for tests.
 }
 
 // New returns a new Pushover notifier.
@@ -56,10 +59,15 @@ func New(c *PushoverConfig, t *template.Template, l *slog.Logger, httpOpts ...co
 		return nil, err
 	}
 	return &Notifier{
-		conf:    c,
-		tmpl:    t,
-		logger:  l,
-		client:  client,
+		conf:   c,
+		tmpl:   t,
+		logger: l,
+		client: client,
+		// Receipt lookup embeds the app token in the URL. It must never
+		// reach tracing attributes, redirects or error messages.
+		receiptClient: sync.OnceValues(func() (*http.Client, error) {
+			return commoncfg.NewClientFromConfig(*c.HTTPConfig, "pushover-receipts", httpOpts...)
+		}),
 		retrier: &notify.Retrier{},
 		apiURL:  "https://api.pushover.net/1/messages.json",
 	}, nil
@@ -163,6 +171,9 @@ func (n *Notifier) Notify(ctx context.Context, as ...*alert.Alert) notify.Notify
 	u, err := url.Parse(n.apiURL)
 	if err != nil {
 		return notify.Unrecoverable(err, notify.DefaultReason)
+	}
+	if delivery := notify.DeliveryFromContext(ctx); delivery != nil {
+		return n.sendDelivery(ctx, delivery, parameters)
 	}
 	u.RawQuery = parameters.Encode()
 	// Don't log the URL as it contains secret data (see #1825).

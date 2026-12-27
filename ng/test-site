@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+from html.parser import HTMLParser
+from pathlib import Path
+import subprocess
+
+site = Path("ng/site")
+ids, references = set(), []
+
+
+class Page(HTMLParser):
+    def handle_starttag(self, name, attrs):
+        node = dict(attrs)
+        if "id" in node:
+            assert node["id"] not in ids
+            ids.add(node["id"])
+        for key in ("src", "href"):
+            if key in node:
+                references.append(node[key])
+
+
+Page().feed((site / "index.html").read_text())
+for ref in references:
+    if ref.startswith("#"):
+        assert ref[1:] in ids, ref
+    elif ref.startswith("https://github.com/alfanick/alertmanager-ng/blob/main/"):
+        assert Path(ref.split("/blob/main/")[1]).is_file(), ref
+    elif not ref.startswith("https://") and ref not in ("./", "signing-key.asc", "images.json", "SHA256SUMS", "SHA256SUMS.asc"):
+        assert (site / ref).is_file(), ref
+assert (site / "social.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+for js in ("ng/site/demo.js", "ng/delivery.js"):
+    subprocess.run(["node", "--check", js], check=True)

@@ -1,4 +1,5 @@
 <!--
+Modified by the Alertmanager NG contributors for private acknowledgement links.
 Style and HTML derived from https://github.com/mailgun/transactional-email-templates
 
 
@@ -342,7 +343,8 @@ a {
               <table width="100%" cellpadding="0" cellspacing="0">
                 <tr>
                   <td class="content-block">
-                    <a href='{{ template "__alertmanagerURL" . }}' class="btn-primary">View in {{ template "__alertmanager" . }}</a>
+                    <a href='{{ template "__alertmanagerURL" . }}' class="btn-primary">View in {{ template "__alertmanager" . }}</a>{{ if .AckURL }}
+                    <a href='{{ .AckURL }}' class="btn-primary">Acknowledge</a>{{ end }}
                   </td>
                 </tr>
                 {{ if gt (len .Alerts.Firing) 0 }}

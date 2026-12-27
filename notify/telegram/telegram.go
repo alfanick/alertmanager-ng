@@ -1,4 +1,5 @@
 // Copyright 2022 Prometheus Team
+// Modified by the Alertmanager NG contributors for persistent notification delivery.
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -22,6 +23,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	commoncfg "github.com/prometheus/common/config"
@@ -43,11 +45,12 @@ const (
 
 // Notifier implements a Notifier for telegram notifications.
 type Notifier struct {
-	conf    *TelegramConfig
-	tmpl    *template.Template
-	logger  *slog.Logger
-	client  *telebot.Bot
-	retrier *notify.Retrier
+	conf       *TelegramConfig
+	tmpl       *template.Template
+	logger     *slog.Logger
+	client     *telebot.Bot
+	httpClient *http.Client
+	retrier    *notify.Retrier
 }
 
 // New returns a new Telegram notification handler.
@@ -67,12 +70,24 @@ func New(conf *TelegramConfig, t *template.Template, l *slog.Logger, httpOpts ..
 	}
 
 	return &Notifier{
-		conf:    conf,
-		tmpl:    t,
-		logger:  l,
-		client:  client,
-		retrier: &notify.Retrier{},
+		conf:       conf,
+		tmpl:       t,
+		logger:     l,
+		client:     client,
+		httpClient: httpclient,
+		retrier:    &notify.Retrier{},
 	}, nil
+}
+
+// Telebot creates requests with its own context. Bind the attempt context
+// at the transport for NG deliveries, preserving cancellation and Retry-After.
+type attemptTransport struct {
+	ctx       context.Context
+	transport http.RoundTripper
+}
+
+func (t attemptTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return t.transport.RoundTrip(req.WithContext(t.ctx))
 }
 
 func (n *Notifier) Notify(ctx context.Context, alrt ...*alert.Alert) notify.NotifyVerdict {
@@ -113,7 +128,21 @@ func (n *Notifier) Notify(ctx context.Context, alrt ...*alert.Alert) notify.Noti
 		}
 	}
 
-	n.client.Token, err = n.getBotToken()
+	client := n.client
+	if notify.DeliveryFromContext(ctx) != nil {
+		if n.conf.Timeout > 0 {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, n.conf.Timeout)
+			defer cancel()
+		}
+		hc := *n.httpClient
+		hc.Transport = attemptTransport{ctx, hc.Transport}
+		client, err = createTelegramClient(n.conf.APIUrl.String(), n.conf.ParseMode, &hc)
+		if err != nil {
+			return notify.Unrecoverable(err, notify.ConfigErrorReason)
+		}
+	}
+	client.Token, err = n.getBotToken()
 	if err != nil {
 		return notify.Retry(0, err, notify.DefaultReason)
 	}
@@ -123,7 +152,7 @@ func (n *Notifier) Notify(ctx context.Context, alrt ...*alert.Alert) notify.Noti
 		return notify.Retry(0, err, notify.DefaultReason)
 	}
 
-	message, err := n.client.Send(telebot.ChatID(chatID), messageText, &telebot.SendOptions{
+	message, err := client.Send(telebot.ChatID(chatID), messageText, &telebot.SendOptions{
 		DisableNotification:   n.conf.DisableNotifications,
 		DisableWebPagePreview: true,
 		ThreadID:              n.conf.MessageThreadID,
@@ -134,6 +163,11 @@ func (n *Notifier) Notify(ctx context.Context, alrt ...*alert.Alert) notify.Noti
 			err = fmt.Errorf("configured telegram timeout reached (%s)", n.conf.Timeout)
 		}
 		err = notify.RedactURL(err)
+		if notify.DeliveryFromContext(ctx) != nil {
+			if flood, ok := errors.AsType[telebot.FloodError](err); ok {
+				return notify.Retry(time.Duration(flood.RetryAfter)*time.Second, err, notify.RateLimitedReason)
+			}
+		}
 		return notify.Retry(0, err, failureReason(err))
 	}
 	logger.Debug("Telegram message successfully published", "message_id", message.ID, "chat_id", message.Chat.ID)

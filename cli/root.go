@@ -1,4 +1,5 @@
 // Copyright 2018 Prometheus Team
+// Modified by the Alertmanager NG contributors for persistent delivery and acknowledgement.
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -171,6 +172,7 @@ func Execute() {
 	configureSilenceCmd(app)
 	configureCheckConfigCmd(app)
 	configureClusterCmd(app)
+	configureDeliveryCmd(app)
 	configureConfigCmd(app)
 	configureTemplateCmd(app)
 

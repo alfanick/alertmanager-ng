@@ -1,4 +1,5 @@
 // Copyright 2015 Prometheus Team
+// Modified by the Alertmanager NG contributors for persistent notification delivery.
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -519,6 +520,8 @@ func (kv KV) String() string {
 // End-users should not be exposed to Go's type system, as this will confuse them and prevent
 // simple things like simple equality checks to fail. Map everything to float64/string.
 type Data struct {
+	// AckURL is scoped to one NG delivery. Do not include it in default webhooks.
+	AckURL   string `json:"-"`
 	Receiver string `json:"receiver"`
 	Status   string `json:"status"`
 	Alerts   Alerts `json:"alerts"`

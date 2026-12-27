@@ -1,0 +1,55 @@
+:root{--night:#0c2733;--mint:#75efce;--teal:#00665a;--ink:#0d2b36;--muted:#48616b;--border:#d8e5e5}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.6 system-ui,sans-serif;color:var(--ink)}
+a{color:var(--teal);font-weight:650;text-underline-offset:.22em}
+a:hover{text-decoration-thickness:2px}
+.wrap{width:min(1140px,90%);margin:auto}
+header,footer,.night,.code{background:var(--night);color:white}
+nav,.brand,.actions,.cap,.strip,li{display:flex;align-items:center;gap:1.5rem}
+nav{padding:20px 0;border-bottom:1px solid #ffffff26}
+nav a,.actions a{text-decoration:none}
+nav a:hover,.actions a:hover{text-decoration:underline}
+nav a,.night a,footer a{color:#edfafa}
+.brand{font-size:20px;letter-spacing:-.04em;gap:5px;margin-right:auto}
+.brand span,em,.night small{color:var(--mint);font-style:normal}
+.split{display:grid;grid-template-columns:1.14fr 1fr;gap:6%;align-items:center}
+.hero,section{padding-block:clamp(60px,7vw,106px)}
+.night{background:radial-gradient(ellipse at right bottom,#164653,transparent 68%),var(--night)}
+h1,h2{line-height:1.05;letter-spacing:-.055em;text-wrap:balance;margin:.35em 0}
+h1{font-size:clamp(42px,5.25vw,73px)}
+h2{font-size:clamp(34px,4vw,50px)}
+small{font:700 12px/1.6 ui-monospace,monospace;letter-spacing:.105em;text-transform:uppercase;color:var(--teal)}
+p{color:var(--muted);max-width:70ch}
+.hero p{color:#c1d7db;font-size:20px;max-width:46ch}
+.actions{flex-wrap:wrap;margin-top:32px}
+.button{background:var(--teal);color:white;padding:13px 21px;border-radius:8px}
+.night .button{color:var(--night);background:var(--mint)}
+.panel,.chart,.code{border-radius:17px;box-shadow:0 22px 52px #061a2521;padding:clamp(17px,2.3vw,32px);min-width:0}
+.panel{border:1px solid #3b606b;background:#0c222e}
+.cap,li{justify-content:space-between}
+.choices{display:flex;gap:5px;margin:22px 0;flex-wrap:wrap}
+button,select{color:inherit;background:transparent;border:1px solid #44636b;border-radius:6px;font-size:14px;line-height:1.5;font-family:inherit;font-weight:600;padding:7px 10px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:var(--mint);color:var(--ink)}
+ol{margin:0;padding:0}
+li{font-size:15px;position:relative;padding:12px 0 12px 26px;gap:4px}
+li:before{content:"";width:10px;height:10px;background:var(--mint);border-radius:50%;position:absolute;left:0}
+li+li:after{content:"";border-left:2px dashed #467079;height:56%;position:absolute;left:4px;bottom:72%}
+li span{color:var(--mint);text-align:right}
+.fail span{color:#ffb183}.fail:before{background:#ff965e}
+.skip span{color:#aac2ca}.skip:before{background:#78969e}
+#result{font-size:15px;border-top:1px solid #ffffff24;padding-top:16px;min-height:6em;margin-bottom:0}
+.strip{padding:28px 0;font-size:15px;justify-content:center;flex-wrap:wrap;gap:8px 12px;border-bottom:1px solid var(--border);color:var(--muted)}
+.strip strong{color:var(--ink)}.strip strong+strong{margin-left:30px}
+.code .cap{font:14px monospace;color:#b1cbd0}
+pre{margin:14px 0 0;font:16px/1.65 ui-monospace,monospace;overflow-x:auto;color:var(--mint)}
+.tint{background:#f0f7f6}.chart{background:white;border:1px solid var(--border)}
+#bars{display:flex;gap:2%;height:185px;align-items:end;margin:24px 0 0}
+#bars div{flex:1;text-align:center;font:12px ui-monospace,monospace}
+#bars i{display:block;min-height:4px;border-radius:5px 5px 0 0;background:#00816e;margin-top:8px}
+#bars i.capped{background:#dd652b}
+.chart p{font-size:14px;margin:12px 0 0}.chart label{font-size:14px}
+.ledger{font:15px/1.7 ui-monospace,monospace;overflow-wrap:anywhere;margin-top:44px}
+.ledger div{padding:16px 0;border-top:1px solid var(--border)}.ledger small{display:block;color:var(--muted)}
+footer{padding:38px 0;font-size:15px}
+@media(max-width:900px){.split{grid-template-columns:1fr;gap:36px}.strip{display:grid;grid-template-columns:auto auto;justify-content:start}.strip strong+strong{margin:0}.hero p{font-size:18px}nav{flex-wrap:wrap;gap:14px}.brand{width:100%}nav a{font-size:15px}.panel{max-width:600px}h1{font-size:clamp(36px,10vw,66px)}}
+@media(max-width:480px){.choices{display:grid;grid-template-columns:1fr 1fr}.actions{gap:14px}.cap{gap:6px}li{font-size:13px}pre{font-size:13px}#bars div{font-size:10px}.chart label{display:grid}.chart select{padding:3px}}

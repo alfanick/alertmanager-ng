@@ -1,4 +1,5 @@
 // Copyright The Prometheus Authors
+// Modified by the Alertmanager NG contributors for persistent delivery and acknowledgement.
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -83,6 +84,8 @@ func run() int {
 		memlimitRefreshInterval = kingpin.Flag("auto-gomemlimit.refresh-interval", "Interval at which to re-detect the container or system memory limit and update GOMEMLIMIT accordingly. Useful when the limit can change at runtime, e.g. with a Vertical Pod Autoscaler. Set to 0 to detect the limit only once at startup. Note that a downward change in the limit can cause a temporary increase in garbage collection activity. Only used when --auto-gomemlimit is set.").
 					Default("0s").Duration()
 
+		ackBaseURL      = kingpin.Flag("ng.ack-base-url", "HTTPS base URL without /ng/ack, including any external route prefix.").String()
+		adminToken      = kingpin.Flag("ng.admin-token-file", "Private file containing the amtool delivery recovery token. Recovery is disabled when omitted.").String()
 		clusterBindAddr = kingpin.Flag("cluster.listen-address", "Listen address for cluster. Set to empty string to disable HA mode.").
 				Default(app.DefaultClusterAddr).String()
 		clusterAdvertiseAddr   = kingpin.Flag("cluster.advertise-address", "Explicit address to advertise in cluster.").String()
@@ -179,6 +182,7 @@ func run() int {
 	}()
 
 	opts := app.Options{
+		NGAckBaseURL: *ackBaseURL, NGAdminTokenFile: *adminToken,
 		ConfigFile:                  *configFile,
 		DataDir:                     *dataDir,
 		Retention:                   *retention,

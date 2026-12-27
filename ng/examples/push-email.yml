@@ -1,0 +1,55 @@
+# Single process. Use --cluster.listen-address= and set --ng.ack-base-url
+# to the private HTTPS origin serving Alertmanager. Mount all secret files.
+global:
+  smtp_smarthost: smtp.example.org:587
+  smtp_from: alerts@example.org
+  smtp_auth_username: alerts@example.org
+  smtp_auth_password_file: /run/secrets/smtp-password
+  smtp_require_tls: true
+  delivery_backoff:
+    enabled: true
+    initial_interval: 30s
+    max_interval: 1h
+    multiplier: 2
+    jitter: 0.1
+    respect_retry_after: true
+
+route:
+  receiver: ordinary
+  group_by: [cluster]
+  group_wait: 20s
+  group_interval: 20s
+  routes:
+    - matchers: ['severity="critical"']
+      receiver: on-call
+
+receivers:
+  - name: ordinary
+    chain:
+      steps:
+        - receiver: push
+          timeout: 4s
+        - receiver: mail
+          timeout: 6s
+  - name: on-call
+    chain:
+      steps:
+        - receiver: push
+          timeout: 4s
+        - receiver: mail
+          timeout: 6s
+      acknowledgement:
+        required: true
+        repeat_interval: 1h
+  - name: push
+    pushover_configs:
+      - token_file: /run/secrets/pushover-token
+        user_key_file: /run/secrets/pushover-user
+        send_resolved: true
+        priority: '{{ if and (eq .Status "firing") (eq .CommonLabels.severity "critical") }}2{{ else }}0{{ end }}'
+        retry: 1h
+        expire: 3h
+  - name: mail
+    email_configs:
+      - to: on-call@example.org
+        send_resolved: true

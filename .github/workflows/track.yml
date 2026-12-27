@@ -1,0 +1,125 @@
+name: Track upstream
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: track-upstream
+
+jobs:
+  plan:
+    if: github.repository == 'alfanick/alertmanager-ng' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      mode: ${{ steps.replay.outputs.mode }}
+      revision: ${{ steps.replay.outputs.revision }}
+      pr: ${{ steps.replay.outputs.pr }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: replay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ng/ci/upstream.py
+
+  verify:
+    needs: plan
+    if: needs.plan.outputs.mode == 'patch' || needs.plan.outputs.mode == 'review'
+    uses: ./.github/workflows/verify.yml
+    with:
+      revision: ${{ needs.plan.outputs.revision }}
+
+  report:
+    needs: [plan, verify]
+    if: always() && !cancelled() && needs.plan.outputs.revision != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      statuses: write
+    steps:
+      - name: Post status on the exact proposed revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ needs.plan.outputs.revision }}
+          RESULT: ${{ needs.verify.result }}
+        run: |
+          state=failure
+          if [[ "$RESULT" == success ]]; then state=success; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$REVISION" -f context='NG validation' -f state="$state" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          test "$state" = success
+
+  merge:
+    needs: [plan, verify, report]
+    if: needs.plan.outputs.mode == 'patch' && needs.verify.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Merge the tested patch and dispatch publication for its merge SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ needs.plan.outputs.revision }}
+          PR: ${{ needs.plan.outputs.pr }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          [[ $(gh api "$repo/commits/main" --jq .sha) == "$GITHUB_SHA" ]]
+          [[ $(gh api "$repo/pulls/$PR" --jq .base.ref) == main ]]
+          merged=$(gh api --method PUT "$repo/pulls/$PR/merge" -f sha="$REVISION" \
+            -f merge_method=merge --jq 'select(.merged) | .sha')
+          [[ $merged =~ ^[a-f0-9]{40}$ ]]
+          gh api --method POST "$repo/actions/workflows/ci.yml/dispatches" -f ref=main \
+            -f 'inputs[operation]=publish' -f "inputs[expected_sha]=$merged"
+
+  canary:
+    if: github.repository == 'alfanick/alertmanager-ng' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: replay
+        run: python3 ng/ci/upstream.py --nightly
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Rehearse against upstream main without publishing
+        if: steps.replay.outputs.revision != ''
+        env:
+          REVISION: ${{ steps.replay.outputs.revision }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/rehearsal" "$REVISION"
+          cd "$RUNNER_TEMP/rehearsal"
+          make ui-elm ui-mantine
+          go build -ldflags "-X github.com/prometheus/common/version.Version=$(cat VERSION)" -o ./ ./cmd/alertmanager ./cmd/amtool
+          go test -timeout=20m ./...
+
+  expiry:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Warn when the signing subkey has less than 30 days remaining
+        run: |
+          gpg --batch --with-colons --show-keys ng/signing-key.asc \
+            | awk -F: -v limit="$(date -d '+30 days' +%s)" '
+              $1=="sub" && $12~/s/ && $2!~/[er]/ && ($7=="" || $7>limit) { valid=1 }
+              END { exit !valid }'

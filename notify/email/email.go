@@ -1,4 +1,5 @@
 // Copyright 2019 Prometheus Team
+// Modified by the Alertmanager NG contributors for persistent notification delivery.
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -147,7 +148,8 @@ func (n *Email) Notify(ctx context.Context, as ...*alert.Alert) notify.NotifyVer
 			tlsConfig.ServerName = n.conf.Smarthost.Host
 		}
 
-		conn, err = tls.Dial("tcp", n.conf.Smarthost.String(), tlsConfig)
+		dialer := tls.Dialer{Config: tlsConfig}
+		conn, err = dialer.DialContext(ctx, "tcp", n.conf.Smarthost.String())
 		if err != nil {
 			return notify.Retry(0, fmt.Errorf("establish TLS connection to server: %w", err), notify.DefaultReason)
 		}
@@ -159,6 +161,18 @@ func (n *Email) Notify(ctx context.Context, as ...*alert.Alert) notify.NotifyVer
 		conn, err = d.DialContext(ctx, "tcp", n.conf.Smarthost.String())
 		if err != nil {
 			return notify.Retry(0, fmt.Errorf("establish connection to server: %w", err), notify.DefaultReason)
+		}
+	}
+	// Bound every SMTP operation, including the greeting, STARTTLS and
+	// final acceptance of DATA. DialContext alone only bounds connection setup.
+	if notify.DeliveryFromContext(ctx) != nil {
+		defer conn.Close()
+		stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Now()) })
+		defer stop()
+		if deadline, ok := ctx.Deadline(); ok {
+			if err := conn.SetDeadline(deadline); err != nil {
+				return notify.Retry(0, fmt.Errorf("set SMTP deadline: %w", err), notify.DefaultReason)
+			}
 		}
 	}
 	c, err = smtp.NewClient(conn, n.conf.Smarthost.Host)
@@ -209,6 +223,8 @@ func (n *Email) Notify(ctx context.Context, as ...*alert.Alert) notify.NotifyVer
 				return notify.Retry(0, fmt.Errorf("%T auth: %w", auth, err), notify.DefaultReason)
 			}
 		}
+	} else if notify.DeliveryFromContext(ctx) != nil && n.conf.AuthUsername != "" {
+		return notify.Unrecoverable(errors.New("SMTP server does not offer AUTH"), notify.AuthErrorReason)
 	}
 
 	var (
@@ -257,6 +273,11 @@ func (n *Email) Notify(ctx context.Context, as ...*alert.Alert) notify.NotifyVer
 	// further down, the method may exit before then.
 	defer func() {
 		// If we try close an already-closed writer, it'll send a subsequent request to the server which is invalid.
+		// A template or encoding error after DATA must abort the transaction.
+		// Closing the writer first would submit a partial message.
+		if !success && notify.DeliveryFromContext(ctx) != nil {
+			_ = conn.Close()
+		}
 		_ = closeOnce()
 	}()
 

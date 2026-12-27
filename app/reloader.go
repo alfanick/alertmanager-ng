@@ -1,4 +1,5 @@
 // Copyright The Prometheus Authors
+// Modified by the Alertmanager NG contributors for persistent notification delivery.
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -32,6 +33,7 @@ import (
 	"github.com/prometheus/alertmanager/inhibit"
 	"github.com/prometheus/alertmanager/labelset"
 	"github.com/prometheus/alertmanager/notify"
+	"github.com/prometheus/alertmanager/notify/chain"
 	"github.com/prometheus/alertmanager/provider"
 	"github.com/prometheus/alertmanager/silence"
 	"github.com/prometheus/alertmanager/template"
@@ -58,6 +60,8 @@ type reloader struct {
 	logger            *slog.Logger
 	metrics           *metrics
 	notificationLog   notify.NotificationLog
+	ngStore           *chain.Store
+	ngBaseURL         string
 	peer              *cluster.Peer
 	pipelineBuilder   *notify.PipelineBuilder
 	silencer          *silence.Silencer
@@ -107,9 +111,25 @@ func (r *reloader) reload(conf *config.Config) error {
 	// Build the routing tree and record which receivers are used.
 	routes := dispatch.NewRoute(conf.Route, nil)
 	activeReceivers := make(map[string]struct{})
+	// A stalled primary must still leave the backup its full attempt budget.
+	timeouts := make(map[string]time.Duration)
+	for _, rcv := range conf.Receivers {
+		if rcv.Chain == nil {
+			continue
+		}
+		timeouts[rcv.Name] = time.Second
+		for _, step := range rcv.Chain.Steps {
+			timeouts[rcv.Name] += time.Duration(step.Timeout)
+		}
+	}
 	routes.Walk(func(rt *dispatch.Route) {
 		activeReceivers[rt.RouteOpts.Receiver] = struct{}{}
+		rt.RouteOpts.DeliveryTimeout = timeouts[rt.RouteOpts.Receiver]
 	})
+
+	if err := r.activateDelivery(conf, activeReceivers); err != nil {
+		return err
+	}
 
 	// Build the map of receiver to integrations.
 	receivers := make(map[string][]notify.Integration, len(activeReceivers))
@@ -127,6 +147,11 @@ func (r *reloader) reload(conf *config.Config) error {
 		// rcv.Name is guaranteed to be unique across all receivers.
 		receivers[rcv.Name] = integrations
 		integrationsNum += len(integrations)
+	}
+
+	deliveryStages, err := r.deliveryStages(conf, receivers)
+	if err != nil {
+		return err
 	}
 
 	// Build the map of time interval names to time interval definitions.
@@ -173,7 +198,7 @@ func (r *reloader) reload(conf *config.Config) error {
 		pipelinePeer = r.peer
 	}
 
-	pipeline := r.pipelineBuilder.New(
+	pipeline := r.pipelineBuilder.WithDeliveryStages(deliveryStages).New(
 		receivers,
 		r.waitFunc,
 		newInhibitor,

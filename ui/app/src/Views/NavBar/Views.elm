@@ -1,5 +1,7 @@
 module Views.NavBar.Views exposing (navBar)
 
+-- Modified by Alertmanager NG for delivery navigation.
+
 import Html exposing (Html, a, div, header, li, nav, text, ul)
 import Html.Attributes exposing (class, href, style, title)
 import Types exposing (Route(..))
@@ -13,7 +15,7 @@ navBar currentRoute =
         , style "border-bottom" "1px solid rgba(0, 0, 0, .125)"
         ]
         [ nav [ class "container" ]
-            [ a [ class "navbar-brand", href "#" ] [ text "Alertmanager" ]
+            [ a [ class "navbar-brand", href "#" ] [ text "Alertmanager NG" ]
             , ul [ class "navbar-nav" ] (navBarItems currentRoute)
             , case currentRoute of
                 SilenceFormEditRoute _ ->
@@ -37,6 +39,7 @@ navBar currentRoute =
 navBarItems : Route -> List (Html msg)
 navBarItems currentRoute =
     List.map (navBarItem currentRoute) tabs
+        ++ [ li [ class "nav-item" ] [ a [ class "nav-link", href "ng/delivery", Html.Attributes.target "_self" ] [ text "Delivery" ] ] ]
 
 
 navBarItem : Route -> Tab -> Html msg

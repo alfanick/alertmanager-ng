@@ -1,4 +1,5 @@
 // Copyright The Prometheus Authors
+// Modified by the Alertmanager NG contributors for persistent notification delivery.
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -701,6 +702,10 @@ func (c *Config) UnmarshalYAML(unmarshal func(any) error) error {
 		return err
 	}
 
+	if err := c.validateDelivery(); err != nil {
+		return err
+	}
+
 	tiNames := make(map[string]struct{})
 
 	// read mute time intervals until deprecated
@@ -784,6 +789,7 @@ func DefaultGlobalConfig() GlobalConfig {
 // GlobalConfig defines configuration parameters that are valid globally
 // unless overwritten.
 type GlobalConfig struct {
+	DeliveryBackoff *DeliveryBackoff `yaml:"delivery_backoff,omitempty" json:"delivery_backoff,omitempty"`
 	// ResolveTimeout is the time after which an alert is declared resolved
 	// if it has not been updated.
 	ResolveTimeout model.Duration `yaml:"resolve_timeout" json:"resolve_timeout"`
@@ -959,6 +965,8 @@ func (r *Route) UnmarshalYAML(unmarshal func(any) error) error {
 
 // Receiver configuration provides configuration on how to contact a receiver.
 type Receiver struct {
+	Chain           *ChainConfig     `yaml:"chain,omitempty" json:"chain,omitempty"`
+	DeliveryBackoff *DeliveryBackoff `yaml:"delivery_backoff,omitempty" json:"delivery_backoff,omitempty"`
 	// A unique identifier for this receiver.
 	Name string `yaml:"name" json:"name"`
 	// Labels attached to this receiver for querying and filtering.

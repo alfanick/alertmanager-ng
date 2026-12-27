@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+[[ $GITHUB_REPOSITORY == alfanick/alertmanager-ng && $GITHUB_REF == refs/heads/main ]]
+repo="repos/$GITHUB_REPOSITORY"
+tag="v$(<ng/VERSION)"
+target=$(git rev-parse HEAD)
+[[ $target == "$GITHUB_SHA" && $(git rev-parse "$tag^{commit}") == "$target" ]]
+[[ $(gh api "$repo/commits/main" --jq .sha) == "$target" ]]
+(cd dist; sha256sum --check SHA256SUMS)
+draft=$(gh api --paginate "$repo/releases?per_page=100" \
+    --jq ".[] | select(.tag_name==\"$tag\") | [.draft,.id,.target_commitish] | @tsv")
+if [[ -n "$draft" ]]; then
+    read -r open id commit <<< "$draft"
+    [[ $open == true && $commit == "$target" ]] || { echo 'Release exists or points to a different commit.' >&2; exit 1; }
+fi
+git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "refs/tags/$tag"
+[[ $(gh api "$repo/commits/$tag" --jq .sha) == "$target" ]]
+read -r upstream revision < ng/UPSTREAM
+notes=$(mktemp)
+{
+    printf 'Built from [Alertmanager %s](https://github.com/prometheus/alertmanager/commit/%s).\n\n' "$upstream" "$revision"
+    if [[ -s "ng/releases/$tag.md" ]]; then cat "ng/releases/$tag.md"; fi
+    printf '\n[Installation and verification](https://alfanick.github.io/alertmanager-ng/)\n\n'
+    # shellcheck disable=SC2016
+    printf 'Signed container image: `%s@%s`\n' "$(jq -r .image dist/images.json)" "$(jq -r .index dist/images.json)"
+} > "$notes"
+if [[ -z $draft ]]; then
+    id=$(gh api --method POST "$repo/releases" -f tag_name="$tag" -f target_commitish="$target" \
+        -F draft=true -f name="Alertmanager NG $tag" -F body="@$notes" --jq .id)
+else
+    gh api --method PATCH "$repo/releases/$id" -F body="@$notes" --silent
+fi
+[[ $id =~ ^[0-9]+$ ]]
+gh release upload "$tag" dist/* --clobber
+# Download everything again and reject missing, extra or corrupted files before sealing.
+copy=$(mktemp -d)
+assets=$(gh api "$repo/releases/$id/assets?per_page=100" --jq '.[] | [.name,.id] | @tsv')
+while IFS=$'\t' read -r name asset; do
+    [[ $asset =~ ^[0-9]+$ && $name =~ ^[A-Za-z0-9_.-]+$ && -f dist/$name ]]
+    gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$asset" > "$copy/$name"
+done <<< "$assets"
+diff --brief --recursive dist "$copy"
+[[ $(gh api "$repo/commits/$tag" --jq .sha) == "$target" ]]
+gh api --method PATCH "$repo/releases/$id" -F draft=false -f make_latest=true --silent
+gh api "$repo/releases/tags/$tag" --jq .immutable | grep -qx true
+for attempt in 1 2 3 4; do
+    gh release verify "$tag" && exit 0
+    sleep "$((attempt * 5))"
+done
+exit 1

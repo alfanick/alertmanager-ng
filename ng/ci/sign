@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Only sign artifacts produced by the tested commit. No build steps in this job.
+set -euo pipefail
+export LC_ALL=C
+umask 077
+export GNUPGHOME
+GNUPGHOME=$(mktemp -d)
+trap 'gpgconf --kill gpg-agent; rm -rf "$GNUPGHOME"' EXIT
+version=$(<ng/VERSION)
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+tag="v$version"
+if [[ ${1:-} == --test ]]; then
+    GPG_PASSPHRASE=$(openssl rand -hex 24)
+    g=(gpg --batch --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE")
+    "${g[@]}" --quick-generate-key 'NG CI <ci@example.invalid>' rsa3072 cert 1d
+    GPG_FINGERPRINT=$(gpg --batch --with-colons --list-keys | awk -F: '$1=="fpr"{print $10;exit}')
+    "${g[@]}" --quick-add-key "$GPG_FINGERPRINT" rsa3072 sign 1d
+    gpg --armor --export "$GPG_FINGERPRINT" > dist/signing-key.asc
+elif [[ ${1:-} == --release ]]; then
+    [[ $GITHUB_REPOSITORY == alfanick/alertmanager-ng && $GITHUB_REF == refs/heads/main ]]
+    [[ $(git rev-parse HEAD) == "$GITHUB_SHA" && $GPG_FINGERPRINT =~ ^[A-F0-9]{40}$ ]]
+    printf '%s\n' "${GPG_PRIVATE_KEY:?missing signing subkey}" | gpg --batch --import
+    cp ng/signing-key.asc dist/signing-key.asc
+else
+    echo 'usage: ng/ci/sign --test|--release' >&2; exit 2
+fi
+printf '%s\n' "${GPG_PASSPHRASE:?missing signing passphrase}" > "$GNUPGHOME/passphrase"
+unset GPG_PRIVATE_KEY GPG_PASSPHRASE
+gpg --batch --dearmor -o "$GNUPGHOME/pinned.gpg" dist/signing-key.asc
+test "$(gpg --batch --show-keys --with-colons dist/signing-key.asc | awk -F: '$1=="pub"{p=1;next} p&&$1=="fpr"{print $10;p=0}')" = "$GPG_FINGERPRINT"
+cat > "$GNUPGHOME/sign-tag" <<'GPG'
+#!/bin/sh
+exec gpg --batch --pinentry-mode loopback --passphrase-file "$GNUPGHOME/passphrase" --digest-algo SHA256 "$@"
+GPG
+chmod 700 "$GNUPGHOME/sign-tag"
+if [[ $1 == --release ]]; then
+    if git show-ref --quiet --verify "refs/tags/$tag"; then
+        [[ $(git rev-parse "refs/tags/$tag^{commit}") == "$GITHUB_SHA" ]]
+    else
+        git -c user.name='Alertmanager NG release signing' -c user.email=alfanick@users.noreply.github.com \
+            -c gpg.program="$GNUPGHOME/sign-tag" tag -s -u "$GPG_FINGERPRINT" -m "Alertmanager NG $tag" "$tag"
+    fi
+    git verify-tag "$tag"
+fi
+cd dist
+artifacts=("alertmanager-ng-$tag-source.tar.gz" signing-key.asc images.json)
+for arch in amd64 arm64; do
+    for suffix in tar.gz docker.tar.gz spdx.json; do
+        artifacts+=("alertmanager-ng-$tag-linux-$arch.$suffix")
+    done
+done
+test "$(find . -mindepth 1 -maxdepth 1 | wc -l)" -eq "${#artifacts[@]}"
+for file in "${artifacts[@]}"; do
+    [[ -f $file && ! -L $file && -s $file ]]
+done
+sha256sum "${artifacts[@]}" > SHA256SUMS
+for file in SHA256SUMS "${artifacts[@]}"; do
+    [[ $file == signing-key.asc ]] && continue
+    "$GNUPGHOME/sign-tag" --local-user "$GPG_FINGERPRINT" --armor --detach-sign "$file"
+    gpgv --keyring "$GNUPGHOME/pinned.gpg" "$file.asc" "$file"
+done
+sha256sum --check SHA256SUMS

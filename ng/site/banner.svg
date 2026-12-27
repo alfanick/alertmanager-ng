@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+<title>Alertmanager NG • Ordered failover for Prometheus alerts</title>
+<defs>
+<pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.5" fill="#30606a"/></pattern>
+<linearGradient id="bg" x2="0.94" y2="0.6"><stop stop-color="#091f2b"/><stop offset="1" stop-color="#113944"/></linearGradient>
+</defs>
+<rect width="1280" height="640" fill="url(#bg)"/>
+<path fill="url(#dots)" d="M690 0h590v640H690z"/>
+<g fill="none" stroke-linejoin="round" stroke-linecap="round">
+<rect x="76" y="78" width="88" height="88" rx="23" stroke="#346272" stroke-width="2"/>
+<path d="M91 125h12l10-23 12 40 8-17h15" stroke="#75efce" stroke-width="8"/>
+<path d="M127 110l7-9h13" stroke="#ff965e" stroke-width="8"/>
+<g stroke-width="6">
+<path d="M782 320h80q52 0 52-52v-46q0-52 52-52h114" stroke="#ff965e" stroke-dasharray="9 16"/>
+<path d="M782 320h80q52 0 52 52v46q0 52 52 52h114" stroke="#75efce"/>
+<circle cx="782" cy="320" r="38" fill="#112e3b" stroke="#eefaff"/>
+<path d="M782 304v18m0 13v1" stroke="#eefaff"/>
+<circle cx="1119" cy="170" r="50" fill="#112e3b" stroke="#ff965e"/>
+<path d="M1104 155l30 30m0-30l-30 30" stroke="#ff965e"/>
+<circle cx="1119" cy="470" r="50" fill="#75efce" stroke="#75efce"/>
+<path d="M1098 470l15 15 27-32" stroke="#0c2733"/>
+</g></g>
+<g font-family="Lato, sans-serif" fill="#f3fbfc">
+<text x="77" y="288" font-size="77" font-weight="900" letter-spacing="-2.6">Alertmanager <tspan fill="#75efce">NG</tspan></text>
+<text x="79" y="361" font-size="37" fill="#daecf0">Ordered failover for Prometheus alerts.</text>
+<text x="80" y="537" font-size="21" letter-spacing="3" fill="#75efce" font-weight="700">BACKOFF  /  RECEIPTS  /  ACKNOWLEDGEMENTS</text>
+<text x="1119" text-anchor="middle" y="259" font-size="21" fill="#ffb183" font-weight="700">429</text>
+<text x="1119" text-anchor="middle" y="560" font-size="21" fill="#75efce" font-weight="700">ACCEPTED</text>
+</g></svg>

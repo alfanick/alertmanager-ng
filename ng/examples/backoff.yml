@@ -1,0 +1,15 @@
+# One ordinary receiver with a bounded retry schedule. Single instance only.
+route:
+  receiver: incident-api
+  group_by: [alertname]
+receivers:
+  - name: incident-api
+    delivery_backoff:
+      enabled: true
+      initial_interval: 30s
+      max_interval: 1h
+      multiplier: 2
+      jitter: 0.1
+      respect_retry_after: true
+    webhook_configs:
+      - url: https://notify.example.org/alerts

@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Sign immutable digests before publishing the release. Move latest last.
+set -euo pipefail
+[[ $GITHUB_REPOSITORY == alfanick/alertmanager-ng && $GITHUB_REF == refs/heads/main ]]
+image=ghcr.io/alfanick/alertmanager-ng
+version=$(<ng/VERSION)
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+versioned="$image:v$version"
+printf '%s\n' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+identity=https://github.com/alfanick/alertmanager-ng/.github/workflows/ci.yml@refs/heads/main
+verify() {
+    cosign verify --certificate-identity "$identity" --certificate-oidc-issuer https://token.actions.githubusercontent.com "$image@$1" >/dev/null
+}
+digest() {
+    docker buildx imagetools inspect "$1" --raw | sha256sum | awk '{print "sha256:"$1}'
+}
+case "${1:-}" in
+    stage)
+        # Stage the archives as built and smoke-tested. Do not execute their contents here.
+        stage="$image:staging-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+        refs=()
+        for arch in amd64 arm64; do
+            docker load -i "dist/alertmanager-ng-v$version-linux-$arch.docker.tar.gz"
+            [[ $(docker image inspect --format '{{.Architecture}}' "$versioned") == "$arch" ]]
+            [[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$versioned") == "$GITHUB_SHA" ]]
+            docker tag "$versioned" "$stage-$arch"
+            docker push "$stage-$arch"
+            refs+=("$stage-$arch")
+            docker image rm "$versioned" >/dev/null
+        done
+        docker buildx imagetools create -t "$stage" "${refs[@]}"
+        index=$(digest "$stage")
+        docker buildx imagetools inspect "$image@$index" --raw | jq -e \
+            --arg index "$index" --arg image "$image" --arg version "$version" --arg revision "$GITHUB_SHA" '
+              [.manifests[] | select(.platform.os == "linux") | {key:.platform.architecture,value:.digest}] | from_entries
+              | select(keys == ["amd64","arm64"])
+              | {index:$index,image:$image,version:$version,revision:$revision,platforms:.}' > dist/images.json
+        for hash in "$index" "$(jq -r .platforms.amd64 dist/images.json)" "$(jq -r .platforms.arm64 dist/images.json)"; do
+            [[ $hash =~ ^sha256:[0-9a-f]{64}$ ]]
+            cosign sign --yes "$image@$hash"
+            verify "$hash"
+        done
+        echo "digest=$index" >> "$GITHUB_OUTPUT"
+        ;;
+    promote)
+        # This operation is idempotent and can repair a post-publication failure.
+        dir=$(mktemp -d)
+        tag="v$version"
+        gh release download "$tag" --pattern images.json --pattern images.json.asc --dir "$dir"
+        gpg --batch --dearmor -o "$dir/trust.gpg" ng/signing-key.asc
+        gpgv --keyring "$dir/trust.gpg" "$dir/images.json.asc" "$dir/images.json"
+        gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.immutable' | grep -qx true
+        jq -e --arg image "$image" --arg v "$version" '.image==$image and .version==$v' "$dir/images.json"
+        index=$(jq -r .index "$dir/images.json")
+        [[ $index =~ ^sha256:[0-9a-f]{64}$ ]]
+        verify "$index"
+        if existing=$(digest "$versioned" 2>/dev/null); then
+            [[ $existing == "$index" ]] || { echo 'Refusing to overwrite a different versioned manifest' >&2; exit 1; }
+        else
+            docker buildx imagetools create -t "$versioned" "$image@$index"
+        fi
+        [[ $(digest "$versioned") == "$index" ]]
+        [[ $(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name) == "$tag" ]]
+        docker buildx imagetools create -t "$image:latest" "$image@$index"
+        [[ $(digest "$image:latest") == "$index" ]]
+        ;;
+    *) echo 'usage: ng/ci/registry stage|promote' >&2; exit 2 ;;
+esac

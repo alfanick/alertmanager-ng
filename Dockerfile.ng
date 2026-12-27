@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# Build the staging directory with ng/ci/build. Never send the checkout to Docker.
+FROM scratch
+ARG RELEASE
+ARG REVISION
+ARG UPSTREAM
+LABEL org.opencontainers.image.title="Alertmanager NG" \
+      org.opencontainers.image.description="Independent Alertmanager distribution with persistent receiver chains" \
+      org.opencontainers.image.source="https://github.com/alfanick/alertmanager-ng" \
+      org.opencontainers.image.url="https://alfanick.github.io/alertmanager-ng/" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.version="$RELEASE" \
+      org.opencontainers.image.revision="$REVISION" \
+      io.prometheus.image.variant="ng" \
+      io.alertmanager-ng.upstream="$UPSTREAM"
+COPY rootfs/ /
+COPY --chown=65534:65534 storage/ /alertmanager/
+USER 65534:65534
+EXPOSE 9093
+VOLUME ["/alertmanager"]
+WORKDIR /alertmanager
+ENTRYPOINT ["/bin/alertmanager"]
+CMD ["--config.file=/etc/alertmanager/alertmanager.yml","--storage.path=/alertmanager"]

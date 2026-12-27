@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Assemble the release for the native architecture on a clean Linux builder.
+set -euo pipefail
+export LC_ALL=C
+arch=$(go env GOARCH)
+[[ $arch == amd64 || $arch == arm64 ]]
+version=$(<ng/VERSION)
+upstream=$(<VERSION)
+read -r base commit < ng/UPSTREAM
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $base == "v$upstream" && $commit =~ ^[a-f0-9]{40}$ ]]
+revision=$(git rev-parse HEAD)
+epoch=$(git log -1 --format=%ct)
+export SOURCE_DATE_EPOCH=$epoch
+prefix="alertmanager-ng-v$version"
+artifact="$prefix-linux-$arch"
+image="ghcr.io/alfanick/alertmanager-ng:v$version"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p dist "$work/$artifact"
+[[ -f ui/app/dist/elm/index.html.gz && -f ui/app/dist/mantine/index.html.gz ]] || make ui-elm ui-mantine
+pkg=github.com/prometheus/common/version
+ld="-s -w -X $pkg.Version=$upstream -X $pkg.Revision=$revision -X $pkg.Branch=ng-v$version"
+ld+=" -X $pkg.BuildUser=alertmanager-ng -X $pkg.BuildDate=$(date -u -d "@$epoch" +%Y%m%d-%H:%M:%S)"
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -mod=readonly -tags netgo,timetzdata \
+    -ldflags "$ld" -o "$work/$artifact/" ./cmd/alertmanager ./cmd/amtool
+pkgdir="$work/$artifact"
+"$pkgdir/alertmanager" --version
+"$pkgdir/amtool" --version
+"$pkgdir/amtool" check-config examples/ha/alertmanager.yml
+test -n "$(find ng/licenses -type f -size +0c -print -quit)"
+cp -a LICENSE NOTICE COPYRIGHT.txt ng/licenses ng/UPSTREAM ng/VERSION "$pkgdir/"
+cp examples/ha/alertmanager.yml "$pkgdir/"
+tar --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeric-owner -C "$work" \
+    -cf - "$artifact" | gzip -n > "dist/$artifact.tar.gz"
+if [[ $arch == amd64 ]]; then
+    git archive --format=tar --prefix="$prefix/" "$revision" | tar -x -C "$work"
+    ng/ci/licenses.py --sources "$work/$prefix/ng/third-party-sources"
+    tar --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeric-owner -C "$work" \
+        -cf - "$prefix" | gzip -n > "dist/$prefix-source.tar.gz"
+fi
+root="$work/image/rootfs"
+mkdir -p "$root"/{etc/{alertmanager,ssl/certs},usr/share/doc/alertmanager-ng,tmp,bin} "$work/image/storage"
+chmod 1777 "$root/tmp"
+cp -a "$pkgdir"/{alertmanager,amtool} "$root/bin/"
+cp -a "$pkgdir"/{LICENSE,NOTICE,COPYRIGHT.txt,licenses,UPSTREAM,VERSION} "$root/usr/share/doc/alertmanager-ng/"
+cp /etc/ssl/certs/ca-certificates.crt "$root/etc/ssl/certs/"
+cp /usr/share/doc/ca-certificates/copyright "$root/usr/share/doc/alertmanager-ng/licenses/ca-certificates.txt"
+cp "$pkgdir/alertmanager.yml" "$root/etc/alertmanager/"
+find "$root" "$work/image/storage" -exec touch -h -d "@$epoch" {} +
+cp Dockerfile.ng "$work/image/Dockerfile"
+docker build --build-arg "RELEASE=$version" --build-arg "REVISION=$revision" \
+    --build-arg "UPSTREAM=$upstream" --build-arg "SOURCE_DATE_EPOCH=$epoch" -t "$image" "$work/image"
+docker save "$image" | gzip -n > "dist/$artifact.docker.tar.gz"
+docker load -i "dist/$artifact.docker.tar.gz"
+docker run --rm --network none --entrypoint /bin/amtool "$image" check-config /etc/alertmanager/alertmanager.yml
+cid=$(docker run -d --rm --publish 127.0.0.1::9093 "$image" \
+    --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager --cluster.listen-address=)
+trap 'docker rm -f "$cid" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+baseurl="http://$(docker port "$cid" 9093/tcp | head -1)"
+curl -fsS --retry 10 --retry-connrefused --retry-delay 1 "$baseurl/-/ready"
+curl -fsS "$baseurl/api/v2/status" | jq -e --arg v "$upstream" '.versionInfo.version == $v'
+curl -fsS "$baseurl/metrics" > "$work/metrics"
+grep '^alertmanager_ng_build_info{' "$work/metrics" | grep -F "version=\"$version\""
+grep '^alertmanager_build_info{' "$work/metrics" | grep -F "version=\"$upstream\""
+if [[ $arch == amd64 && ${RUN_INTEGRATION:-0} == 1 ]]; then
+    ng/integration "$pkgdir/alertmanager" "$pkgdir/amtool"
+fi

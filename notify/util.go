@@ -1,4 +1,5 @@
 // Copyright 2019 Prometheus Team
+// Modified by the Alertmanager NG contributors for persistent notification delivery.
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -49,7 +50,7 @@ func NewClientWithTracing(cfg commoncfg.HTTPClientConfig, name string, httpOpts 
 	if err != nil {
 		return nil, err
 	}
-	client.Transport = tracing.Transport(client.Transport)
+	client.Transport = deliveryTransport{RoundTripper: tracing.Transport(client.Transport), managed: client.Transport}
 	return client, nil
 }
 
@@ -220,6 +221,9 @@ func GetTemplateData(ctx context.Context, tmpl *template.Template, alerts []*ale
 	data := tmpl.Data(recv, groupLabels, routeLabels, notificationReason.String(), alerts...)
 	// Route labels are pre-rendered by the dispatcher; don't execute them again.
 	template.MarkRouteLabelsRendered(data)
+	if d := DeliveryFromContext(ctx); d != nil {
+		data.AckURL = d.AckURL
+	}
 	return data
 }
 

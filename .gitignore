@@ -5,3 +5,7 @@
 /amtool
 /data/
 /vendor
+
+# Alertmanager NG build products
+/dist/
+/ng/ci/__pycache__/

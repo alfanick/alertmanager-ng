@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+read -r version commit < ng/UPSTREAM
+[[ "$version" == "v$(<VERSION)" && "$commit" =~ ^[a-f0-9]{40}$ ]]
+git merge-base --is-ancestor "$commit" HEAD
+[[ "$(git show "$commit:VERSION")" == "$(<VERSION)" ]]
+for file in LICENSE NOTICE COPYRIGHT.txt; do
+    test -s "$file"
+    git show "$commit:$file" | cmp --bytes="$(git cat-file -s "$commit:$file")" - "$file"
+done
+test -s ng/signing-key.asc
+test -s ng/site/index.html
+test -n "$(find ng/licenses -type f -size +0c -print -quit)"
+test -x ng/integration
+test ! -x ng/test-site || ng/test-site
+go mod verify
+go vet ./...
+go build -ldflags "-X github.com/prometheus/common/version.Version=$(cat VERSION)" -o ./ ./cmd/alertmanager ./cmd/amtool
+./amtool check-config ng/examples/*.yml
+go test -count=1 -timeout=20m ./...
+go test -race -count=1 -timeout=15m ./notify/... ./app ./config/... ./ng
+git diff --exit-code -- go.mod go.sum
+go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+shellcheck ng/ci/{build,test,sign,publish,registry,plan}
+python3 ng/ci/test_upstream.py

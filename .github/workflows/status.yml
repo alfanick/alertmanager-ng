@@ -1,0 +1,31 @@
+name: Report validation
+on:
+  workflow_run:
+    workflows: ['CI and release']
+    types: [completed]
+
+# A pull_request workflow gets a read-only token on forks and Dependabot PRs.
+# Post its result from the trusted default branch. Never check out, download
+# artifacts from or execute code supplied by the pull request in this job.
+permissions:
+  statuses: write
+
+jobs:
+  report:
+    if: >-
+      github.repository == 'alfanick/alertmanager-ng' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml'
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RESULT: ${{ github.event.workflow_run.conclusion }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          [[ "$HEAD_SHA" =~ ^[a-f0-9]{40}$ && "$RUN_ID" =~ ^[0-9]+$ ]]
+          state=failure
+          if [[ "$RESULT" == success ]]; then state=success; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f context='NG validation' -f state="$state" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"

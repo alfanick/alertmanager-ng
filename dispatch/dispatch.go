@@ -1,4 +1,5 @@
 // Copyright The Prometheus Authors
+// Modified by the Alertmanager NG contributors for persistent delivery and acknowledgement.
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -37,6 +38,7 @@ import (
 	"github.com/prometheus/alertmanager/eventrecorder"
 	"github.com/prometheus/alertmanager/marker"
 	"github.com/prometheus/alertmanager/notify"
+	"github.com/prometheus/alertmanager/notify/chain"
 	"github.com/prometheus/alertmanager/pkg/labels"
 	"github.com/prometheus/alertmanager/provider"
 	"github.com/prometheus/alertmanager/store"
@@ -850,7 +852,7 @@ func (ag *aggrGroup) run(nf notifyFunc) {
 		case now := <-ag.next.C:
 			// Give the notifications time until the next flush to
 			// finish before terminating them.
-			ctx, cancel := context.WithTimeout(ag.ctx, ag.timeout(ag.opts.GroupInterval))
+			ctx, cancel := context.WithTimeout(ag.ctx, ag.timeout(max(ag.opts.GroupInterval, ag.opts.DeliveryTimeout)))
 
 			// The now time we retrieve from the ticker is the only reliable
 			// point of time reference for the subsequent notification pipeline.
@@ -889,6 +891,18 @@ func (ag *aggrGroup) run(nf notifyFunc) {
 				// about to notify about.
 				ctx = notify.WithRouteLabels(ctx, ag.renderRouteLabels(alerts...))
 
+				// The stage may need an earlier retry than group_interval. Never
+				// postpone an existing flush, or hold a lock across network I/O.
+				var mu sync.Mutex
+				next := now.Add(ag.opts.GroupInterval)
+				ctx = chain.WithWakeup(ctx, func(at time.Time) {
+					mu.Lock()
+					defer mu.Unlock()
+					if !at.IsZero() && at.Before(next) {
+						next = at
+						ag.resetTimer(max(time.Until(at), 100*time.Millisecond))
+					}
+				})
 				success := nf(ctx, alerts...)
 				if !success {
 					span.SetStatus(codes.Error, "notification failed")

@@ -1,4 +1,5 @@
 // Copyright The Prometheus Authors
+// Modified by the Alertmanager NG contributors for persistent notification delivery.
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -123,6 +124,7 @@ type Integration struct {
 	name         string
 	idx          int
 	receiverName string
+	recorder     eventrecorder.Recorder
 }
 
 // NewIntegration returns a new integration.
@@ -152,7 +154,18 @@ func (i *Integration) Notify(ctx context.Context, alerts ...*alert.Alert) (verdi
 		span.End()
 	}()
 
-	return i.notifier.Notify(ctx, alerts...)
+	verdict = i.notifier.Notify(ctx, alerts...)
+	if d := DeliveryFromContext(ctx); d != nil {
+		verdict = d.classify(verdict)
+		if verdict.Err() == nil {
+			i.recorder.RecordEvent(ctx, func() eventrecorder.EventData {
+				firing, resolved, _, _ := partitionAlertsByState(alerts, hashAlert)
+				eventCtx := WithResolvedAlerts(WithFiringAlerts(ctx, firing), resolved)
+				return newNotificationEvent(eventCtx, alerts, *i)
+			})
+		}
+	}
+	return verdict
 }
 
 func (i *Integration) recordFailure(span trace.Span, reason Reason, err error) {
@@ -205,9 +218,10 @@ type NotificationLog interface {
 }
 
 type PipelineBuilder struct {
-	metrics  *Metrics
-	ff       featurecontrol.Flagger
-	recorder eventrecorder.Recorder
+	deliveryStages map[string]Stage
+	metrics        *Metrics
+	ff             featurecontrol.Flagger
+	recorder       eventrecorder.Recorder
 }
 
 func NewPipelineBuilder(r prometheus.Registerer, ff featurecontrol.Flagger, recorder eventrecorder.Recorder) *PipelineBuilder {
@@ -237,7 +251,10 @@ func (pb *PipelineBuilder) New(
 	ss := NewMuteStage(silencer, pb.metrics)
 
 	for name := range receivers {
-		st := createReceiverStage(name, receivers[name], wait, notificationLog, pb.metrics, pb.recorder, pb.ff)
+		st := pb.deliveryStages[name]
+		if st == nil {
+			st = createReceiverStage(name, receivers[name], wait, notificationLog, pb.metrics, pb.recorder, pb.ff)
+		}
 		if pb.ff.EnableMutedAlertsInNflog() {
 			rs[name] = MutedMultiStage{ms, is, tas, tms, ss, st}
 			continue

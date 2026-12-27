@@ -1,4 +1,5 @@
 // Copyright The Prometheus Authors
+// Modified by the Alertmanager NG contributors for persistent delivery and acknowledgement.
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -63,6 +64,10 @@ type Options struct {
 	PerAlertNameLimit           int
 	DispatchMaintenanceInterval time.Duration
 	DispatchStartDelay          time.Duration
+
+	// NG endpoints share the configured web server.
+	NGAckBaseURL     string
+	NGAdminTokenFile string
 
 	// Web server.
 	WebConfig                  *web.FlagConfig

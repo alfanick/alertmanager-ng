@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+[[ -z $EXPECTED || $GITHUB_SHA == "$EXPECTED" ]]
+version=$(<ng/VERSION)
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+next() {
+    echo "operation=$1" >> "$GITHUB_OUTPUT"
+    exit 0
+}
+case "$OPERATION" in
+    test) next test ;;
+    push)
+        git cat-file -e "$BEFORE:ng/VERSION" 2>/dev/null || next test
+        old=$(git show "$BEFORE:ng/VERSION")
+        if [[ $old == "$version" ]]; then
+            git diff --quiet "$BEFORE" HEAD -- ng/site && next test
+        else
+            dpkg --compare-versions "$version" gt "$old"
+        fi
+        ;;
+    publish|rebuild) ;;
+    *) exit 2 ;;
+esac
+latest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+    --jq '.[] | select(.draft==false and .prerelease==false) | .tag_name' \
+    | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' | sort -V | tail -1)
+if [[ $latest == "$version" ]]; then next rebuild; fi
+[[ $OPERATION != rebuild ]]
+if [[ $OPERATION == push && $old == "$version" ]]; then next test; fi
+if [[ -n $latest ]]; then dpkg --compare-versions "$version" gt "$latest"; fi
+next publish

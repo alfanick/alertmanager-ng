@@ -1,3 +1,4 @@
+// Modified by Alertmanager NG for delivery navigation.
 import { AppShell, Burger, Button, Group, Menu, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { Link, NavLink, Route, Routes } from 'react-router-dom';
@@ -41,6 +42,9 @@ export const Header = () => {
           {page.title}
         </Button>
       ))}
+      <Button component="a" href="../ng/delivery" className={classes.navLink} px={navLinkXPadding}>
+        Delivery
+      </Button>
       <Menu>
         <Routes>
           <Route
@@ -128,6 +132,9 @@ export const Header = () => {
             {page.title}
           </Menu.Item>
         ))}
+        <Menu.Item className={classes.menuItem} component="a" href="../ng/delivery">
+          Delivery
+        </Menu.Item>
         <Menu.Item className={classes.menuItem} component={NavLink} to="/status">
           Runtime & Build Information
         </Menu.Item>
@@ -146,7 +153,7 @@ export const Header = () => {
             <Link to="/" style={{ textDecoration: 'none', color: 'var(--mantine-color-white)' }}>
               <Group gap={10} wrap="nowrap">
                 {/* <img src={PrometheusLogo} height={30} /> */}
-                <Text fz={20}>Alertmanager</Text>
+                <Text fz={20}>Alertmanager NG</Text>
               </Group>
             </Link>
             <Group gap={12} visibleFrom="sm" wrap="nowrap">

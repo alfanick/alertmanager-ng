@@ -11,3 +11,12 @@ Bootstrap
 http://getbootstrap.com
 Copyright 2011-2014 Twitter, Inc.
 Licensed under the MIT License
+
+Alertmanager NG
+Copyright 2026 The Alertmanager NG Authors
+
+This distribution modifies Prometheus Alertmanager. Changes include delivery
+chains and state, notification adapters, configuration, dispatch, CLI,
+HTTP handlers, UI, project artwork, documentation and release automation.
+The original upstream maintainers are independent of this distribution.
+See ng/licenses or the packaged licenses directory for third-party notices.

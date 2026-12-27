@@ -1,4 +1,5 @@
 // Copyright The Prometheus Authors
+// Modified by the Alertmanager NG contributors for persistent delivery and acknowledgement.
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -40,7 +41,9 @@ import (
 	"github.com/prometheus/alertmanager/eventrecorder"
 	"github.com/prometheus/alertmanager/httpserver"
 	"github.com/prometheus/alertmanager/nflog"
+	"github.com/prometheus/alertmanager/ng"
 	"github.com/prometheus/alertmanager/notify"
+	"github.com/prometheus/alertmanager/notify/chain"
 	"github.com/prometheus/alertmanager/provider/mem"
 	"github.com/prometheus/alertmanager/silence"
 	"github.com/prometheus/alertmanager/tracing"
@@ -461,7 +464,17 @@ func (a *App) setup() error {
 	// these on every config apply and stops the live inhibitor+dispatcher
 	// at shutdown. The long-lived singletons above are updated in place
 	// (apih.Update, eventRec/tracing ApplyConfig) rather than rebuilt.
+	var journal *chain.Store
+	if peer == nil {
+		journal, err = chain.Open(filepath.Join(opts.DataDir, "ng-delivery.sqlite"), reg)
+		if err != nil {
+			return fmt.Errorf("open delivery journal: %w", err)
+		}
+		a.onStop("NG delivery journal", journal.Close)
+	}
 	r = &reloader{
+		ngStore:                     journal,
+		ngBaseURL:                   strings.TrimSuffix(opts.NGAckBaseURL, "/"),
 		alerts:                      alerts,
 		apih:                        apih,
 		dispatcherMetrics:           dispatch.NewDispatcherMetrics(false, reg, ff),
@@ -517,6 +530,9 @@ func (a *App) setup() error {
 	httpserver.Register(router, a.webReload)
 
 	mux := apih.Register(router, routePrefix)
+	if err := ng.Register(mux, reg, routePrefix, opts.NGAckBaseURL, opts.NGAdminTokenFile, journal); err != nil {
+		return fmt.Errorf("NG endpoints: %w", err)
+	}
 
 	newServer := func() *http.Server {
 		protocols := new(http.Protocols)

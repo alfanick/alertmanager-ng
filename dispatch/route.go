@@ -11,6 +11,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+// Modified by Alertmanager NG to reserve time for ordered delivery steps.
+
 package dispatch
 
 import (
@@ -224,9 +226,10 @@ type RouteOpts struct {
 
 	// How long to wait to group matching alerts before sending
 	// a notification.
-	GroupWait      time.Duration
-	GroupInterval  time.Duration
-	RepeatInterval time.Duration
+	GroupWait       time.Duration
+	GroupInterval   time.Duration
+	DeliveryTimeout time.Duration
+	RepeatInterval  time.Duration
 
 	// A list of time intervals for which the route is muted.
 	MuteTimeIntervals []string
