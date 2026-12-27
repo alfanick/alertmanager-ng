@@ -54,11 +54,15 @@ docker build --build-arg "RELEASE=$version" --build-arg "REVISION=$revision" \
 docker save "$image" | gzip -n > "dist/$artifact.docker.tar.gz"
 docker load -i "dist/$artifact.docker.tar.gz"
 docker run --rm --network none --entrypoint /bin/amtool "$image" check-config /etc/alertmanager/alertmanager.yml
-cid=$(docker run -d --rm --publish 127.0.0.1::9093 "$image" \
+cid=$(docker run -d --publish 127.0.0.1::9093 "$image" \
     --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager --cluster.listen-address=)
-trap 'docker rm -f "$cid" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+trap 'docker rm -fv "$cid" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 baseurl="http://$(docker port "$cid" 9093/tcp | head -1)"
-curl -fsS --retry 10 --retry-connrefused --retry-delay 1 "$baseurl/-/ready"
+# Docker can accept connections before the application binds its socket.
+if ! curl -fsS --max-time 3 --retry 15 --retry-all-errors --retry-delay 1 "$baseurl/-/ready"; then
+    docker logs --tail 50 "$cid"
+    exit 1
+fi
 curl -fsS "$baseurl/api/v2/status" | jq -e --arg v "$upstream" '.versionInfo.version == $v'
 curl -fsS "$baseurl/metrics" > "$work/metrics"
 grep '^alertmanager_ng_build_info{' "$work/metrics" | grep -F "version=\"$version\""
