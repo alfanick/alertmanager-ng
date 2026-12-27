@@ -1,4 +1,4 @@
-Source: https://raw.githubusercontent.com/connectrpc/connect-es/v2.2.0/LICENSE
+Source: https://raw.githubusercontent.com/bufbuild/protobuf-es/v2.17.0/LICENSE
 
                                  Apache License
                            Version 2.0, January 2004
@@ -188,7 +188,7 @@ Source: https://raw.githubusercontent.com/connectrpc/connect-es/v2.2.0/LICENSE
       same "printed page" as the copyright notice for easier
       identification within third-party archives.
 
-   Copyright 2021-2026 The Connect Authors
+   Copyright 2021-2026 Buf Technologies, Inc.
 
    Licensed under the Apache License, Version 2.0 (the "License");
    you may not use this file except in compliance with the License.
