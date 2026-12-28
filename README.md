@@ -84,3 +84,7 @@ For rollback, stop NG, preserve its current storage and restore the previous ima
 The daily tracker replays the NG changes on the latest stable upstream source. Passing patch updates qualify for automated merge and release. Larger upgrades and conflicts go through review. CI builds both architectures, tests Linux images, checks Prometheus and Grafana interoperability, and rehearses signing before publishing.
 
 The Prometheus Authors retain copyright in upstream work. See the [original README](README.upstream.md), [LICENSE](LICENSE), [NOTICE](NOTICE), [copyrights](COPYRIGHT.txt) and [dependency notices](ng/licenses/). NG modifications, original artwork and documentation are licensed under Apache 2.0. Alertmanager NG is independently maintained and has no affiliation with or endorsement from the Prometheus project or CNCF.
+
+## Container health
+
+The NG image checks `/-/healthy` with a static HTTP client. For deployments using a custom port or route prefix, override the probe URL in the service definition. Check notification delivery independently.

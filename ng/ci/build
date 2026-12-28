@@ -42,6 +42,7 @@ fi
 root="$work/image/rootfs"
 mkdir -p "$root"/{etc/{alertmanager,ssl/certs},usr/share/doc/alertmanager-ng,tmp,bin} "$work/image/storage"
 chmod 1777 "$root/tmp"
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -mod=readonly -ldflags "-s -w" -o "$root/bin/healthcheck" ./ng/healthcheck
 cp -a "$pkgdir"/{alertmanager,amtool} "$root/bin/"
 cp -a "$pkgdir"/{LICENSE,NOTICE,COPYRIGHT.txt,licenses,UPSTREAM,VERSION} "$root/usr/share/doc/alertmanager-ng/"
 cp /etc/ssl/certs/ca-certificates.crt "$root/etc/ssl/certs/"
@@ -63,6 +64,8 @@ if ! curl -fsS --max-time 3 --retry 15 --retry-all-errors --retry-delay 1 "$base
     docker logs --tail 50 "$cid"
     exit 1
 fi
+docker inspect --format '{{json .Config.Healthcheck.Test}}' "$cid" | jq -e '.[1] == "/bin/healthcheck"'
+docker exec "$cid" /bin/healthcheck http://127.0.0.1:9093/-/healthy
 curl -fsS "$baseurl/api/v2/status" | jq -e --arg v "$upstream" '.versionInfo.version == $v'
 curl -fsS "$baseurl/metrics" > "$work/metrics"
 grep '^alertmanager_ng_build_info{' "$work/metrics" | grep -F "version=\"$version\""

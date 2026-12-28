@@ -19,5 +19,7 @@ USER 65534:65534
 EXPOSE 9093
 VOLUME ["/alertmanager"]
 WORKDIR /alertmanager
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=5 CMD ["/bin/healthcheck", "http://127.0.0.1:9093/-/healthy"]
+
 ENTRYPOINT ["/bin/alertmanager"]
 CMD ["--config.file=/etc/alertmanager/alertmanager.yml","--storage.path=/alertmanager"]
