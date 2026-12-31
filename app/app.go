@@ -535,7 +535,7 @@ func (a *App) setup() error {
 	httpserver.Register(router, a.webReload)
 
 	mux := apih.Register(router, routePrefix)
-	if err := ng.Register(mux, reg, routePrefix, opts.NGAckBaseURL, opts.NGAdminTokenFile, journal); err != nil {
+	if err := ng.Register(mux, reg, routePrefix, opts.NGAckBaseURL, opts.NGAdminTokenFile, opts.NGAckTokenFile, journal); err != nil {
 		return fmt.Errorf("NG endpoints: %w", err)
 	}
 	grafana.Register(mux, routePrefix, alerts)

@@ -29,6 +29,7 @@ const (
 
 type testJournal struct {
 	previews, acks, recoveries int
+	alerts                     []uint64
 	err                        error
 }
 
@@ -44,6 +45,11 @@ func (j *testJournal) Preview(context.Context, string) (int, error) {
 func (j *testJournal) Acknowledge(context.Context, string) (bool, error) {
 	j.acks++
 	return j.acks == 1, j.err
+}
+
+func (j *testJournal) AcknowledgeAlert(_ context.Context, fingerprint uint64) (int, error) {
+	j.alerts = append(j.alerts, fingerprint)
+	return 1, j.err
 }
 
 func (j *testJournal) Recover(_ context.Context, name string) error {
@@ -76,15 +82,16 @@ func TestWebRegistration(t *testing.T) {
 		"http://alerts.example.org", "/relative", "https://:443", "https://user:secret@example.org",
 		privateOrigin + "?", "https://example.org#", "https://example.org:0", "https://example.org:99999", privateOrigin + "?debug=1",
 	} {
-		require.Error(t, Register(mux, reg, "/", bad, "", store), bad)
+		require.Error(t, Register(mux, reg, "/", bad, "", "", store), bad)
 	}
-	require.Error(t, Register(mux, reg, "/", "", tokenFile, store))
+	require.Error(t, Register(mux, reg, "/", "", tokenFile, "", store))
 	for _, bad := range []string{"too-short", operatorToken + "\nmore"} {
 		require.NoError(t, os.WriteFile(tokenFile, []byte(bad), 0o600))
-		require.Error(t, Register(mux, reg, "/", "", tokenFile, store))
+		require.Error(t, Register(mux, reg, "/", "", tokenFile, "", store))
 	}
 	require.NoError(t, os.WriteFile(tokenFile, []byte(operatorToken+"\n"), 0o600))
-	require.NoError(t, Register(mux, reg, "/prefix/", "https://ALERTS.example.org:443/prefix", tokenFile, store))
+	require.Error(t, Register(mux, reg, "/", "", tokenFile, tokenFile, store), "both tokens are equal")
+	require.NoError(t, Register(mux, reg, "/prefix/", "https://ALERTS.example.org:443/prefix", tokenFile, "", store))
 	metrics, err := reg.Gather()
 	require.NoError(t, err)
 	require.Len(t, metrics, 1)
@@ -177,6 +184,35 @@ func TestWebRecoveryRequiresOperatorCredential(t *testing.T) {
 	require.JSONEq(t, `{"recovered":true}`, post(body, operatorToken).Body.String())
 	require.Equal(t, 2, j.recoveries)
 	require.Zero(t, j.acks)
+}
+
+func TestWebAlertAcknowledgementRequiresDeviceCredential(t *testing.T) {
+	t.Parallel()
+	const deviceToken = "deliberately-fake-device-test-token"
+	j := &testJournal{}
+	h := server{store: j, origin: privateOrigin, admin: operatorToken}
+	const body = `{"fingerprint":"00ff00000000abcd"}`
+	post := func(payload, key string, additional ...string) *httptest.ResponseRecorder {
+		headers := []string{"Content-Type", "application/json", "X-NG-Acknowledge", key}
+		return serve(h, "POST", "/api/ack-alert", payload, append(headers, additional...)...)
+	}
+	require.Equal(t, http.StatusForbidden, post(body, deviceToken).Code)
+	require.Equal(t, http.StatusForbidden, post(body, "").Code)
+	h.device = deviceToken
+	require.Equal(t, http.StatusNotFound, serve(h, "GET", "/api/ack-alert", body, "X-NG-Acknowledge", deviceToken).Code)
+	require.Equal(t, http.StatusForbidden, post(body, "wrong").Code)
+	require.Equal(t, http.StatusForbidden, post(body, operatorToken).Code)
+	require.Equal(t, http.StatusForbidden, post(body, deviceToken, "Origin", privateOrigin).Code)
+	require.Equal(t, http.StatusForbidden, post(body, deviceToken, "X-NG-Acknowledge", deviceToken).Code)
+	require.Equal(t, http.StatusForbidden, serve(h, "POST", "/api/recover", `{"receiver":"email"}`, "Content-Type", "application/json", "X-NG-Recovery", deviceToken).Code)
+	for _, bad := range []string{`{}`, `{"fingerprint":"abc"}`, `{"fingerprint":"00ff00000000abc*"}`, `{"fingerprint":"+0ff00000000abcd"}`, `{"fingerprint":"00ff00000000abcd","receiver":"email"}`} {
+		require.Equal(t, http.StatusBadRequest, post(bad, deviceToken).Code, bad)
+	}
+	require.Empty(t, j.alerts)
+	require.JSONEq(t, `{"acknowledged":1}`, post(body, deviceToken).Body.String())
+	require.Equal(t, []uint64{0x00ff00000000abcd}, j.alerts)
+	require.Zero(t, j.acks)
+	require.Zero(t, j.recoveries)
 }
 
 func TestWebRedactsInternalErrors(t *testing.T) {

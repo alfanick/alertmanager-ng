@@ -37,6 +37,17 @@ The built-in HTML email includes a confirmation link for acknowledgement-require
 
 For emergency pushes use priority 2, a static application token and the desired Pushover `retry` and `expire` intervals. Set the retry period to one hour for hourly provider reminders. While a receipt is active, Pushover owns reminders. NG polls the receipt about once a minute, backs off on poll failures and requests cancellation when all covered occurrences have resolved or been acknowledged. A failed poll does not trigger email. Confirmed expiry without acknowledgement enables renewal. Cancellation failures are retried until success or the configured expiry.
 
+### Acknowledge from a trusted device
+
+A device with buttons can confirm an alert without a personal link. Start the server with `--ng.ack-token-file` pointing to a private random value of at least 32 characters. It must differ from the recovery token. Send the alert's `fingerprint` from the webhook message:
+
+```sh
+curl --fail -H @/run/secrets/ng-acknowledge-header -H 'Content-Type: application/json' \
+  -d '{"fingerprint":"00ff00000000abcd"}' https://alerts.example.org/ng/api/ack-alert
+```
+
+The header file contains one line, `X-NG-Acknowledge:` followed by the token. The answer `{"acknowledged":1}` counts the confirmed occurrences. Zero means that nothing waits for an acknowledgement. This happens if the alert has resolved, was already confirmed, belongs to an ordinary chain or has not reached any destination yet. Only that alert is confirmed. It asks again if it resolves and starts anew. The token cannot create silences or recover a destination. Browser requests are rejected.
+
 ## Status and recovery
 
 Inspect `/ng/delivery` or `GET /ng/api/status` under the configured route prefix. Receiver names, failure categories, timestamps, pending occurrence counts and up to 100 recent events are visible to readers. Use names safe for display. Keep the endpoints private.

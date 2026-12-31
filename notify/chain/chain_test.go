@@ -584,3 +584,43 @@ func TestPendingReminderClearsOnAcknowledgement(t *testing.T) {
 	require.Zero(t, st.PendingAcknowledgements)
 	require.Zero(t, st.PendingNotifications)
 }
+
+func TestAcknowledgeAlertConfirmsOnlyThatAlert(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	var calls int
+	push := leaf("push", func(context.Context, ...*alert.Alert) notify.NotifyVerdict {
+		calls++
+		return notify.Success()
+	})
+	p := Policy{Name: "critical", Steps: []Step{push}, RepeatInterval: time.Hour, AckURL: "https://alerts.example/ng/ack"}
+	disk, web := f.alarm("disk"), f.alarm("web")
+	n, err := f.s.AcknowledgeAlert(t.Context(), uint64(disk.Fingerprint()))
+	require.NoError(t, err)
+	require.Zero(t, n)
+	_, err = f.exec(t, p, disk, web)
+	require.NoError(t, err)
+	require.Equal(t, 2, f.status(t).PendingAcknowledgements)
+
+	n, err = f.s.AcknowledgeAlert(t.Context(), uint64(disk.Fingerprint()))
+	require.NoError(t, err)
+	require.Equal(t, 1, n)
+	require.Equal(t, 1, f.status(t).PendingAcknowledgements)
+	require.Equal(t, "acknowledged", f.status(t).History[0].Action)
+	n, err = f.s.AcknowledgeAlert(t.Context(), uint64(disk.Fingerprint()))
+	require.NoError(t, err)
+	require.Zero(t, n)
+
+	// The other alert is still repeated.
+	sent := calls
+	f.now = f.now.Add(2 * time.Hour)
+	_, err = f.exec(t, p, disk, web)
+	require.NoError(t, err)
+	require.Equal(t, sent+1, calls)
+
+	// The same alert starting again needs a new acknowledgement.
+	again := f.alarm("disk")
+	_, err = f.exec(t, p, again, web)
+	require.NoError(t, err)
+	require.Equal(t, 2, f.status(t).PendingAcknowledgements)
+}

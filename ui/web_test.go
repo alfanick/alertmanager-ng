@@ -68,7 +68,7 @@ func fetchIndexAndAssets(t *testing.T, router *route.Router, urlPath string) {
 	// Both web apps use the same assets served beside the upstream router.
 	mux := http.NewServeMux()
 	mux.Handle("/", router)
-	require.NoError(t, ng.Register(mux, prometheus.NewRegistry(), strings.TrimSuffix(urlPath, "/ui/"), "", "", nil))
+	require.NoError(t, ng.Register(mux, prometheus.NewRegistry(), strings.TrimSuffix(urlPath, "/ui/"), "", "", "", nil))
 	res := fetchWithEncoding(mux, urlPath, encNone)
 	require.Equal(t, http.StatusOK, res.Code)
 
