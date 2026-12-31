@@ -1,67 +1,90 @@
-import '@mantine/core/styles.css';
-import '@mantine/code-highlight/styles.css';
+// Modified by Alertmanager NG for shared navigation and appearance.
+import '@mantine/core/styles.layer.css';
+import '@mantine/code-highlight/styles.layer.css';
 
-import { Suspense } from 'react';
+import { Suspense, useEffect, useSyncExternalStore } from 'react';
 
 import { TransportProvider } from '@connectrpc/connect-query';
 import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
-import { AppShell, Box, MantineProvider, Skeleton } from '@mantine/core';
+import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import hljs from 'highlight.js/lib/core';
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import yamlLang from 'highlight.js/lib/languages/yaml';
+import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 import ErrorBoundary from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { apiTransport } from './data/connect';
-import { AlertsPage } from './pages/Alerts.page';
 import { ConfigPage } from './pages/Config.page';
-import { SilencesPage } from './pages/Silences.page';
 import { StatusPage } from './pages/Status.page';
 import { theme } from './theme';
 
 import './highlightjs.css';
-
-import yamlLang from 'highlight.js/lib/languages/yaml';
+import './status.css';
 
 hljs.registerLanguage('yaml', yamlLang);
 const highlightJsAdapter = createHighlightJsAdapter(hljs);
-
 const queryClient = new QueryClient();
 
+function observeAppearance(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+  return () => observer.disconnect();
+}
+
+// Preserve the original hash verbatim. Alert filters and silence matchers may
+// contain encoded quotes, regexes, slashes, and repeated query parameters.
+export function operationalURL(current: URL) {
+  const target = new URL('../', current);
+  target.search = current.search;
+  target.hash = /^#\/(alerts|silences)(?:[/?]|$)/.test(current.hash) ? current.hash : '#/alerts';
+  return target.href;
+}
+
+function OperationalRedirect() {
+  const { pathname } = useLocation();
+  const target = operationalURL(new URL(window.location.href));
+  useEffect(() => {
+    if (target !== window.location.href) window.location.replace(target);
+  }, [target]);
+
+  return <a href={target}>Open {pathname.startsWith('/silences') ? 'silences' : 'alerts'}</a>;
+}
+
+function StatusView({ section }: { section: 'status' | 'config' }) {
+  return (
+    <>
+      <Header section={section} />
+      <main id="main" tabIndex={-1}>
+        <ErrorBoundary>
+          <Suspense
+            fallback={
+              <p role="status">Loading {section === 'config' ? 'configuration' : 'status'}…</p>
+            }
+          >
+            {section === 'config' ? <ConfigPage /> : <StatusPage />}
+          </Suspense>
+        </ErrorBoundary>
+      </main>
+    </>
+  );
+}
+
 export default function App() {
+  const scheme = useSyncExternalStore(observeAppearance, () =>
+    document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
+  );
   return (
     <HashRouter>
-      <MantineProvider theme={theme}>
+      <MantineProvider theme={theme} forceColorScheme={scheme}>
         <CodeHighlightAdapterProvider adapter={highlightJsAdapter}>
           <QueryClientProvider client={queryClient}>
             <TransportProvider transport={apiTransport}>
-              <AppShell padding="md" header={{ height: 60 }}>
-                <Header />
-                <AppShell.Main>
-                  <ErrorBoundary key={location.pathname}>
-                    <Suspense
-                      fallback={
-                        <Box mt="lg">
-                          {Array.from(Array(10), (_, i) => (
-                            <Skeleton key={i} height={40} mb={15} width={1000} mx="auto" />
-                          ))}
-                        </Box>
-                      }
-                    >
-                      {/* Main content will be rendered here by the Router */}
-                      <Routes>
-                        {/* Redirect the root path to the alerts page */}
-                        {/* TODO(@sysadmind): This should take the fact that previous UI used /#/routeName */}
-                        <Route path="/" element={<Navigate to="/alerts" replace />} />
-                        <Route path="/alerts" element={<AlertsPage />} />
-                        <Route path="/silences" element={<SilencesPage />} />
-                        <Route path="/status" element={<StatusPage />} />
-                        <Route path="/config" element={<ConfigPage />} />
-                      </Routes>
-                    </Suspense>
-                  </ErrorBoundary>
-                </AppShell.Main>
-              </AppShell>
+              <Routes>
+                <Route path="/status" element={<StatusView section="status" />} />
+                <Route path="/config" element={<StatusView section="config" />} />
+                <Route path="*" element={<OperationalRedirect />} />
+              </Routes>
             </TransportProvider>
           </QueryClientProvider>
         </CodeHighlightAdapterProvider>

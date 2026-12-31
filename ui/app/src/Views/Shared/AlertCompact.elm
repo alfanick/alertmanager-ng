@@ -27,19 +27,14 @@ view activeAlertId alert =
         , class "border-0 p-0 mb-4"
         ]
         [ div
-            [ class "w-100 mb-2 d-flex" ]
+            [ class "w-100 mb-2 d-flex flex-wrap" ]
             [ titleView alert
             , if Dict.size alert.annotations > 0 then
                 annotationsButton activeAlertId alert
 
               else
                 text ""
-            , case alert.generatorURL of
-                Just url ->
-                    generatorUrlButton url
-
-                Nothing ->
-                    text ""
+            , generatorUrlButton alert
             ]
         , if activeAlertId == Just alert.fingerprint then
             table

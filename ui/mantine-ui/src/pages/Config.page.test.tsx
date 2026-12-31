@@ -1,8 +1,10 @@
+// Modified by Alertmanager NG to verify that copying preserves the API response.
 import { Suspense } from 'react';
 
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { createRouterTransport } from '@connectrpc/connect';
 import { render, screen } from '@test-utils';
+import userEvent from '@testing-library/user-event';
 
 import { ClusterStatus_State, StatusService } from '@/gen/status/v3alpha/status_pb';
 
@@ -23,6 +25,7 @@ const transport = createRouterTransport(({ service }) => {
 
 describe('ConfigPage', () => {
   it('renders configuration from the v3alpha service', async () => {
+    const user = userEvent.setup();
     render(
       <Suspense fallback="Loading">
         <ConfigPage />
@@ -31,5 +34,8 @@ describe('ConfigPage', () => {
     );
 
     expect(await screen.findByText(/receiver: default/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe('route:\n  receiver: default\n');
   });
 });

@@ -1,0 +1,276 @@
+/* Copyright The Alertmanager NG Authors
+   SPDX-License-Identifier: Apache-2.0 */
+
+/* State counts and the silence collection. */
+.ng-silences .silence-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 clamp(12px, 2vw, 24px);
+    border-bottom: 1px solid var(--line);
+    margin: 24px 0 18px;
+}
+.ng-silences .silence-tabs button {
+    background: transparent;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -1px;
+    color: var(--muted);
+    padding: 12px 0 9px;
+    font: 550 14px/1.4 var(--sans);
+    cursor: pointer;
+}
+.ng-silences .silence-tabs button:hover,
+.ng-silences .silence-tabs button[aria-pressed=true] {
+    color: var(--accent);
+    border-color: currentColor;
+}
+.ng-silences .silence-tabs span {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    background: var(--tint);
+    font: 12px/1.5 var(--mono);
+    border-radius: 4px;
+}
+.ng-silences .silence-panel {
+    min-width: 0;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 22px;
+    overflow-wrap: anywhere;
+}
+.ng-silences .silence-panel h2 {
+    font: 700 clamp(23px, 2.4vw, 30px)/1.16 var(--serif);
+    letter-spacing: -.025em;
+    margin: 18px 0 12px;
+    white-space: pre-line;
+}
+.ng-silences .silence-cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 0;
+    list-style: none;
+}
+.ng-silences .silence-cards h2 a { color: inherit; text-decoration: none }
+.ng-silences .silence-cards h2 a:hover { color: var(--accent); text-decoration: underline }
+.ng-silences .silence-cards h2 a span { color: var(--accent); font: 18px var(--sans) }
+.ng-silences .silence-empty { text-align: center; padding-block: 36px }
+.ng-silences .silence-empty h2 { margin-top: 0 }
+.ng-silences .silence-row,
+.ng-silences .silence-actions,
+.ng-silences .silence-tags,
+.ng-silences .silence-meta {
+    display: flex;
+    gap: 8px 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+.ng-silences .silence-meta {
+    font: 12px/1.5 var(--mono);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+.ng-silences .silence-meta span:first-child:not(:only-child) { color: var(--ink) }
+.ng-silences .silence-footer,
+.ng-silences .silence-submit {
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
+    margin-top: 16px;
+}
+.ng-silences .silence-footer,
+.ng-silences .silence-details .silence-row,
+.ng-silences .silence-time .silence-row { justify-content: space-between }
+.ng-silences .silence-actions .btn,
+.ng-silences .silence-time .btn {
+    font-size: 13px;
+    min-height: 36px;
+    padding: 7px 12px;
+}
+.ng-silences .silence-tags {
+    gap: 6px;
+    color: var(--muted);
+    font-size: 13px;
+}
+.ng-silences .silence-tags + .silence-tags { margin-top: 10px }
+.ng-silences .silence-tags .btn,
+.ng-silences .silence-annotations .btn-group button:first-child {
+    margin: 0 !important;
+    padding: 5px 8px;
+    max-width: 100%;
+    font: 12px/1.5 var(--mono);
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.ng-silences .silence-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border-radius: 5px;
+    padding: 4px 9px;
+    font: 600 11px/1.48 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: .045em;
+    color: var(--muted);
+    background: var(--tint);
+}
+.ng-silences .silence-state::before {
+    content: "";
+    background: currentColor;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+}
+.ng-silences .silence-active { color: var(--good); background: var(--good-bg) }
+.ng-silences .silence-pending { color: var(--warning); background: var(--warning-bg) }
+
+/* Details and preview. */
+.ng-silences .silence-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+}
+.ng-silences .silence-details dl { margin: 16px 0 0 }
+.ng-silences .silence-details dl > div {
+    display: grid;
+    grid-template-columns: minmax(120px, 30%) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+    padding: 13px 0;
+    border-top: 1px solid var(--line);
+}
+.ng-silences .silence-details dt { font: 500 14px/1.5 var(--sans); color: var(--muted) }
+.ng-silences .silence-details dd { margin: 0; font: 13px/1.6 var(--mono) }
+.ng-silences .silence-preview h2 { margin-top: 0 }
+.ng-silences .silence-empty p,
+.ng-silences .silence-preview > p {
+    font-size: 14px;
+    color: var(--muted);
+    margin: 0;
+}
+.ng-silences .silence-preview .d-flex { flex-wrap: wrap }
+.ng-silences .silence-preview .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere }
+.ng-silences .silence-preview table { table-layout: fixed }
+
+/* Editor. The API and range picker use ISO timestamps in UTC. */
+.ng-silences .silence-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px }
+.ng-silences .silence-editor .form-group { margin: 0; min-width: 0 }
+.ng-silences .silence-library > label,
+.ng-silences .silence-editor label { font: 600 14px/1.5 var(--sans); margin-bottom: 7px }
+.ng-silences .silence-editor small { font: 400 13px/1.5 var(--sans); color: var(--muted) }
+.ng-silences .silence-editor .form-control-feedback { color: var(--danger); font-size: 14px }
+.ng-silences .silence-editor .has-danger .form-control { border-color: var(--danger) }
+.ng-silences .silence-editor .form-control { min-width: 0 }
+.ng-silences .silence-dates,
+.ng-silences .silence-duration {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+    gap: 16px;
+}
+.ng-silences .silence-dates input { font: 14px/1.5 var(--mono) }
+.ng-silences .silence-time .silence-row { margin: 8px 0 16px }
+.ng-silences .silence-duration {
+    align-items: end;
+    grid-template-columns: minmax(105px, 1fr) auto;
+    margin-bottom: 6px;
+}
+.ng-silences .silence-duration .silence-actions { gap: 6px; padding-block: 4px }
+.ng-silences .silence-annotations .col:last-child { min-width: min(100%, 190px) }
+.ng-silences .silence-annotations .btn-group { max-width: calc(100% - 8px) }
+.ng-silences .silence-submit { margin-top: 0 }
+.ng-silences .silence-submit .btn { font-size: 14px; padding: 10px 14px }
+.ng-silences .silence-submit .btn-link { margin-left: auto }
+
+/* A seven-column range picker fits inside the dialog even at 320px. */
+.ng-silences .silence-picker .modal-dialog { max-width: min(440px, 96vw); margin: 12px auto }
+.ng-silences .silence-picker .modal-dialog-centered { min-height: calc(100% - 24px) }
+.ng-silences .silence-picker .modal-content { border-radius: 14px; background: var(--surface); color: var(--ink) }
+.ng-silences .silence-picker .modal-body { padding-block: 0 }
+.ng-silences .silence-picker .modal-header,
+.ng-silences .silence-picker .modal-footer { border-color: var(--line); padding: 14px 18px; align-items: center }
+.ng-silences .silence-picker .modal-header h3 { font: bold clamp(18px, 5.2vw, 22px)/1.15 var(--serif); margin: 0 }
+.ng-silences .silence-picker .close { color: var(--ink); text-shadow: none; opacity: 1 }
+.ng-silences .silence-picker .modal-body .container { padding: 0 }
+.ng-silences .silence-picker .row { margin: 0 }
+.ng-silences .silence-picker .month { height: auto }
+.ng-silences .silence-picker .month-header { width: 100%; margin-top: 6px }
+.ng-silences .silence-picker .arrow { color: var(--accent); margin: 0; font-size: 10px }
+.ng-silences .silence-picker .month-text { font: 600 14px/1.35 var(--sans) }
+.ng-silences .silence-picker .date-container { width: 100% }
+.ng-silences .silence-picker .weekheader,
+.ng-silences .silence-picker .date-container > div > div {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    width: 100%;
+}
+.ng-silences .silence-picker .date {
+    width: 100%;
+    height: 32px;
+    background: transparent;
+    color: var(--muted);
+    font: 13px/1.5 var(--mono);
+    margin-bottom: 2px;
+}
+.ng-silences .silence-picker .weekheader .date { cursor: default; font-size: 12px }
+.ng-silences .silence-picker .date.front { margin: 0 }
+.ng-silences .silence-picker .date.thismonth { color: var(--ink) }
+.ng-silences .silence-picker .date.mouseover { outline: 1px solid var(--edge); outline-offset: -1px; border-radius: 7px }
+.ng-silences .silence-picker .date.between { background: var(--tint) }
+.ng-silences .silence-picker .front.start,
+.ng-silences .silence-picker .front.end { background: var(--accent); color: var(--on-accent); border-radius: 7px }
+.ng-silences .silence-picker .month + .row {
+    margin: 10px 0;
+    padding-top: 8px !important;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    border-top: 1px solid var(--line);
+}
+.ng-silences .silence-picker .timepicker {
+    display: grid;
+    width: 100%;
+    height: auto;
+    grid-template-columns: 44px auto 44px;
+    justify-content: center;
+    gap: 3px 6px;
+    font-size: 13px;
+}
+.ng-silences .timepicker .subject,
+.ng-silences .timepicker .timeview { grid-column: 1 / -1; width: auto; padding: 0; text-align: center }
+.ng-silences .timepicker .timeview { font: 11px/1.6 var(--mono); color: var(--muted) }
+.ng-silences .timepicker :is(.hour,.minute,.colon) { width: auto }
+.ng-silences .timepicker :is(.up-button,.down-button,.view) {
+    background: var(--tint);
+    color: var(--ink);
+    height: 28px;
+    border-radius: 5px;
+    width: 100%;
+}
+.ng-silences .timepicker button { cursor: pointer; color: var(--accent) }
+.ng-silences .timepicker .view { background: var(--paper); border: 1px solid var(--edge); height: 32px }
+@media (max-width: 920px) {
+    .ng-silences .silence-split { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 600px) {
+    .ng-silences .silence-panel { padding: 16px }
+    .ng-silences .silence-details dl > div { grid-template-columns: 1fr; gap: 3px }
+    .ng-silences .silence-duration { grid-template-columns: 1fr; gap: 6px }
+    .ng-silences .silence-actions { gap: 8px }
+    .ng-silences .silence-submit .btn { padding: 9px; font-size: 13px }
+    .ng-silences .silence-tabs { justify-content: space-between; gap: 6px }
+    .ng-silences .silence-tabs button { font-size: 13px }
+    .ng-silences .silence-tabs span { margin-left: 4px; padding: 1px 4px }
+    .ng-silences .silence-meta { font-size: 11px }
+    .ng-silences .silence-picker .modal-body { padding-inline: 10px }
+    .ng-silences .silence-picker .modal-footer .btn { padding: 8px; font-size: 13px }
+}
+@media (max-width: 380px) {
+    .ng-silences .silence-dates input { font-size: 13px; padding-inline: 8px }
+    .ng-silences .silence-duration .btn { padding-inline: 9px }
+    .ng-silences .silence-submit .btn-link { margin-left: 0 }
+}

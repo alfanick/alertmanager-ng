@@ -1,6 +1,10 @@
+-- Modified by Alertmanager NG for picker focus and matcher preview updates.
+
+
 port module Views.SilenceForm.Updates exposing (update)
 
 import Alerts.Api
+import Browser.Dom as Dom
 import Browser.Navigation as Navigation
 import Silences.Api
 import Task
@@ -280,7 +284,7 @@ update msg model basePath apiUrl =
                     , Alerts.Api.fetchAlerts
                         apiUrl
                         (silencePreviewFilter silence.matchers)
-                        |> Cmd.map (AlertGroupsPreview >> MsgForSilenceForm)
+                        |> Cmd.map (AlertGroupsPreview model.filterBar.matchers >> MsgForSilenceForm)
                     )
 
                 Nothing ->
@@ -292,20 +296,29 @@ update msg model basePath apiUrl =
                     , Cmd.none
                     )
 
-        AlertGroupsPreview alerts ->
-            ( { model | alerts = alerts }
-            , Cmd.none
-            )
+        AlertGroupsPreview matchers alerts ->
+            -- Changing a matcher while the request is in flight invalidates its result.
+            if model.alerts == Loading && model.filterBar.matchers == matchers then
+                ( { model | alerts = alerts }, Cmd.none )
+
+            else
+                ( model, Cmd.none )
 
         SetActiveAlert maybeAlertId ->
             ( { model | activeAlertId = maybeAlertId }
             , Cmd.none
             )
 
+        UpdateField Noop ->
+            ( model, Cmd.none )
+
         UpdateField fieldMsg ->
             let
                 updatedForm =
                     updateForm fieldMsg model.form
+
+                focus id =
+                    Dom.focus id |> Task.attempt (always (MsgForSilenceForm (UpdateField Noop)))
             in
             ( { model
                 | form = updatedForm
@@ -313,7 +326,18 @@ update msg model basePath apiUrl =
                 , silenceId = Initial
                 , annotationsValid = validateAnnotations updatedForm
               }
-            , Cmd.none
+            , case fieldMsg of
+                OpenDateTimePicker ->
+                    focus "silence-picker-close"
+
+                CloseDateTimePicker ->
+                    focus "silence-calendar"
+
+                UpdateTimesFromPicker ->
+                    focus "silence-calendar"
+
+                _ ->
+                    Cmd.none
             )
 
         UpdateDateTimePicker subMsg ->
@@ -331,8 +355,20 @@ update msg model basePath apiUrl =
             let
                 ( newFilterBar, _, subCmd ) =
                     FilterBar.update subMsg model.filterBar
+
+                changed =
+                    newFilterBar.matchers /= model.filterBar.matchers || newFilterBar.matcherText /= model.filterBar.matcherText
             in
-            ( { model | filterBar = newFilterBar, filterBarValid = Utils.FormValidation.Initial }
+            ( { model
+                | filterBar = newFilterBar
+                , filterBarValid = Utils.FormValidation.Initial
+                , alerts =
+                    if changed then
+                        Initial
+
+                    else
+                        model.alerts
+              }
             , Cmd.map (MsgForFilterBar >> MsgForSilenceForm) subCmd
             )
 

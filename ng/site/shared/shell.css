@@ -1,0 +1,67 @@
+/* Copyright The Alertmanager NG Authors
+   SPDX-License-Identifier: Apache-2.0 */
+html { background:var(--paper) }
+body { margin:0; color:var(--ink); background:var(--paper); font:16px/1.6 var(--sans); text-rendering:optimizeLegibility }
+ng-header { display:block; color:var(--ink); background:var(--paper); font:14px/1.6 var(--sans) }
+ng-header .ng-chart-filter { position:absolute }
+ng-header header {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:clamp(16px,2.1vw,36px);
+  width:min(1190px,91vw);
+  margin:auto;
+  padding:17px 0;
+  border-bottom:1px solid var(--line);
+}
+ng-header .ng-brand {
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  font:bold 22px/1.2 var(--serif);
+  white-space:nowrap;
+  letter-spacing:-.03em;
+}
+ng-header .ng-brand img { width:34px; height:34px; flex:none }
+ng-header a, ng-header a:hover { color:inherit; text-decoration:none }
+ng-header a:hover, ng-header a[aria-current] { color:var(--accent) }
+ng-header nav { display:flex; flex-wrap:wrap; gap:clamp(13px,1.8vw,26px) }
+ng-header nav a { position:relative; padding:6px 0; font-weight:520 }
+ng-header nav a[aria-current] { font-weight:650 }
+ng-header nav a[aria-current]::after {
+  content:"";
+  position:absolute;
+  bottom:-18px;
+  height:3px;
+  background:currentColor;
+  left:0; right:0;
+  border-radius:3px;
+}
+ng-header select {
+  margin-left:auto;
+  padding:7px 9px;
+  font:500 13px/1.45 var(--sans);
+  background:var(--surface);
+  color:var(--ink);
+  border:1px solid var(--line);
+  border-radius:7px;
+  min-height:36px;
+  cursor:pointer;
+}
+ng-header select:hover { border-color:var(--accent) }
+ng-header :focus-visible { outline:3px solid var(--accent); outline-offset:3px }
+@media(max-width:930px) {
+  ng-header header { row-gap:12px; padding:14px 0 0 }
+  ng-header[section=ack] header { padding-bottom:14px }
+  ng-header nav { order:1; width:100%; gap:clamp(12px,4vw,25px) }
+  ng-header nav a { padding:4px 0 11px }
+  ng-header nav a[aria-current]::after { bottom:-1px }
+}
+@media(max-width:520px) {
+  ng-header .ng-docs { display:none }
+  ng-header nav { gap:2px; justify-content:space-between; font-size:clamp(12px,3.55vw,14px) }
+  ng-header .ng-brand { font-size:clamp(17px,5vw,22px); gap:6px }
+  ng-header .ng-brand img { width:29px; height:29px }
+  ng-header select { padding:6px }
+  ng-header header { column-gap:4px }
+}

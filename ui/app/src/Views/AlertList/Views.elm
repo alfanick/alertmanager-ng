@@ -1,217 +1,301 @@
 module Views.AlertList.Views exposing (view)
 
+-- Modified by Alertmanager NG for illustrated, keyboard-accessible groups.
+
 import Data.AlertGroup exposing (AlertGroup)
 import Data.GettableAlert exposing (GettableAlert)
-import Data.ReceiverReference exposing (ReceiverReference)
 import Dict
 import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
 import Html.Keyed
-import Html.Lazy exposing (lazy4)
+import Html.Lazy exposing (lazy5)
 import Set exposing (Set)
 import Types exposing (Msg(..))
 import Utils.Filter exposing (Filter)
-import Utils.Types exposing (ApiData(..), Labels)
+import Utils.Types exposing (ApiData)
 import Utils.Views
 import Views.AlertList.AlertView as AlertView
 import Views.AlertList.Types exposing (AlertListMsg(..), Model, Tab(..))
 import Views.FilterBar.Views as FilterBar
 import Views.GroupBar.Views as GroupBar
 import Views.ReceiverBar.Views as ReceiverBar
+import Views.Shared.Alert exposing (graph, titleView)
 
 
 renderCheckbox : String -> Maybe Bool -> (Bool -> AlertListMsg) -> Html Msg
-renderCheckbox textLabel maybeChecked toggleMsg =
-    li [ class "nav-item" ]
-        [ div [ class "mt-1 ml-1 custom-control custom-checkbox" ]
-            [ input
-                [ type_ "checkbox"
-                , id textLabel
-                , class "custom-control-input"
-                , checked (Maybe.withDefault False maybeChecked)
-                , onCheck (toggleMsg >> MsgForAlertList)
-                ]
-                []
-            , label [ class "custom-control-label", for textLabel ] [ text textLabel ]
+renderCheckbox name setting toggle =
+    label []
+        [ input
+            [ type_ "checkbox"
+            , checked (Maybe.withDefault False setting)
+            , onCheck (toggle >> MsgForAlertList)
             ]
+            []
+        , text name
         ]
-
-
-groupTabName : Bool -> Html msg
-groupTabName customGrouping =
-    if customGrouping then
-        text "Group (custom)"
-
-    else
-        text "Group"
 
 
 view : Model -> Filter -> Html Msg
 view { alertGroups, groupBar, filterBar, receiverBar, tab, activeId, activeGroups, expandAll } filter =
+    let
+        query =
+            if tab == FilterTab && not (String.contains "=" filterBar.matcherText || String.contains "!" filterBar.matcherText) then
+                String.toLower (String.trim filterBar.matcherText)
+
+            else
+                ""
+    in
     div []
-        [ div
-            [ class "card mb-3" ]
-            [ div [ class "card-header" ]
-                [ ul [ class "nav nav-tabs card-header-tabs" ]
-                    [ Utils.Views.tab FilterTab tab (SetTab >> MsgForAlertList) [ text "Filter" ]
-                    , Utils.Views.tab GroupTab tab (SetTab >> MsgForAlertList) [ groupTabName filter.customGrouping ]
-                    , receiverBar
+        [ div [ class "ng-controls" ]
+            [ div [ class "ng-toolbar" ]
+                [ div [ class "ng-input" ]
+                    [ case tab of
+                        FilterTab ->
+                            Html.map (MsgForFilterBar >> MsgForAlertList) (FilterBar.view { showSilenceButton = True } filterBar)
+
+                        GroupTab ->
+                            Html.map (MsgForGroupBar >> MsgForAlertList) (GroupBar.view groupBar filter.customGrouping)
+                    ]
+                , ul [ class "nav ng-filter-tabs" ]
+                    [ receiverBar
                         |> ReceiverBar.view filter.receiver
                         |> Html.map (MsgForReceiverBar >> MsgForAlertList)
-                    , renderCheckbox "Silenced" filter.showSilenced ToggleSilenced
-                    , renderCheckbox "Inhibited" filter.showInhibited ToggleInhibited
-                    , renderCheckbox "Muted" filter.showMuted ToggleMuted
+                    , li []
+                        [ button
+                            [ class "btn btn-outline-secondary"
+                            , onClick
+                                (MsgForAlertList
+                                    (SetTab
+                                        (if tab == GroupTab then
+                                            FilterTab
+
+                                         else
+                                            GroupTab
+                                        )
+                                    )
+                                )
+                            ]
+                            [ text
+                                (if tab == GroupTab then
+                                    "Back to filter"
+
+                                 else if filter.customGrouping then
+                                    "Custom grouping"
+
+                                 else
+                                    "Group by label"
+                                )
+                            ]
+                        ]
+                    , li [] [ a [ href "#/alerts", target "_self", class "btn btn-outline-secondary" ] [ text "Clear" ] ]
                     ]
                 ]
-            , div [ class "card-body" ]
-                [ case tab of
-                    FilterTab ->
-                        Html.map (MsgForFilterBar >> MsgForAlertList) (FilterBar.view { showSilenceButton = True } filterBar)
-
-                    GroupTab ->
-                        Html.map (MsgForGroupBar >> MsgForAlertList) (GroupBar.view groupBar filter.customGrouping)
+            , div [ class "ng-states" ]
+                [ renderCheckbox "Active" (Just (Maybe.withDefault True filter.showActive)) ToggleActive
+                , renderCheckbox "Silenced" filter.showSilenced ToggleSilenced
+                , renderCheckbox "Inhibited" filter.showInhibited ToggleInhibited
+                , renderCheckbox "Muted" filter.showMuted ToggleMuted
+                , details []
+                    [ summary [] [ text "Matcher help" ]
+                    , p [] [ text "Search text in these results or enter a label matcher and press Enter. Use = to match, != to exclude, =~ for a regular expression and !~ to exclude a pattern." ]
+                    ]
                 ]
             ]
-        , div []
-            [ button
-                [ class "btn btn-outline-secondary border-0 mr-1 mb-3"
-                , onClick (MsgForAlertList (ToggleExpandAll (not expandAll)))
-                ]
-                (if expandAll then
-                    [ i [ class "fa fa-minus mr-3" ] [], text "Collapse all groups" ]
-
-                 else
-                    [ i [ class "fa fa-plus mr-3" ] [], text "Expand all groups" ]
-                )
-            ]
-        , lazy4 alertGroupsView activeId activeGroups expandAll alertGroups
+        , lazy5 alertGroupsView query activeId activeGroups expandAll alertGroups
         ]
 
 
-alertGroupsView : Maybe String -> Set Int -> Bool -> ApiData (List AlertGroup) -> Html Msg
-alertGroupsView activeId activeGroups expandAll alertGroups =
-    Utils.Views.apiData (defaultAlertGroups activeId activeGroups expandAll) alertGroups
+matches : String -> GettableAlert -> Bool
+matches query alert =
+    [ alert.labels, alert.annotations ]
+        |> List.concatMap Dict.toList
+        |> List.any (\( key, val ) -> String.contains query (String.toLower (key ++ " " ++ val)))
 
 
-defaultAlertGroups : Maybe String -> Set Int -> Bool -> List AlertGroup -> Html Msg
-defaultAlertGroups activeId activeGroups expandAll groups =
-    case groups of
-        [] ->
-            Utils.Views.error "No alert groups found"
-
-        [ { labels, routeLabels, receiver, alerts } ] ->
+alertGroupsView : String -> Maybe String -> Set Int -> Bool -> ApiData (List AlertGroup) -> Html Msg
+alertGroupsView query activeId activeGroups expandAll =
+    Utils.Views.apiData <|
+        \groups ->
             let
-                labels_ =
-                    Dict.toList labels
-            in
-            alertGroup activeId (Set.singleton 0) receiver labels_ (Dict.toList routeLabels) alerts 0 expandAll
+                visible index group =
+                    ( index
+                    , if String.isEmpty query || String.contains query (String.toLower group.receiver.name) then
+                        group
 
-        _ ->
-            div [ class "pl-5" ]
-                (List.indexedMap
-                    (\index group ->
-                        alertGroup activeId activeGroups group.receiver (Dict.toList group.labels) (Dict.toList group.routeLabels) group.alerts index expandAll
+                      else
+                        { group | alerts = List.filter (matches query) group.alerts }
                     )
-                    groups
-                )
 
+                filtered =
+                    List.indexedMap visible groups |> List.filter (\( _, group ) -> not (List.isEmpty group.alerts))
+            in
+            div []
+                [ div [ class "ng-heading" ]
+                    [ h2 [] [ text "Alert groups" ]
+                    , span [ class "ng-meta", attribute "aria-live" "polite" ] [ text (String.fromInt (List.length filtered) ++ " shown") ]
+                    , button
+                        [ class "btn btn-link", disabled (List.isEmpty filtered), onClick (MsgForAlertList (ToggleExpandAll (not expandAll))) ]
+                        [ text
+                            (if expandAll then
+                                "Collapse all"
 
-alertGroup : Maybe String -> Set Int -> ReceiverReference -> Labels -> Labels -> List GettableAlert -> Int -> Bool -> Html Msg
-alertGroup activeId activeGroups receiver labels routeLabels alerts groupId expandAll =
-    let
-        groupActive =
-            expandAll || Set.member groupId activeGroups
-
-        labels_ =
-            case labels of
-                [] ->
-                    [ span [ class "btn btn-secondary mr-1 mb-1" ] [ text "Not grouped" ] ]
-
-                _ ->
-                    List.map
-                        (\( key, value ) ->
-                            div [ class "btn-group mr-1 mb-1" ]
-                                [ span
-                                    [ class "btn text-muted"
-                                    , style "user-select" "initial"
-                                    , style "-moz-user-select" "initial"
-                                    , style "-webkit-user-select" "initial"
-                                    , style "border-color" "#5bc0de"
-                                    ]
-                                    [ text (key ++ "=\"" ++ value ++ "\"") ]
-                                , button
-                                    [ class "btn btn-outline-info"
-                                    , onClick (AlertView.addLabelMsg ( key, value ))
-                                    , title "Filter by this label"
-                                    ]
-                                    [ text "+" ]
-                                ]
-                        )
-                        labels
-
-        routeLabels_ =
-            List.map
-                (\( key, value ) ->
-                    span
-                        [ class "btn btn-light text-muted mr-1 mb-1"
-                        , style "user-select" "initial"
-                        , style "-moz-user-select" "initial"
-                        , style "-webkit-user-select" "initial"
-                        , style "border-color" "#adb5bd"
-                        , title "Route label"
+                             else
+                                "Expand all"
+                            )
                         ]
-                        [ text (key ++ "=\"" ++ value ++ "\"") ]
-                )
-                routeLabels
+                    ]
+                , if List.isEmpty filtered then
+                    div [ class "ng-panel", attribute "role" "status" ] [ text "No alert groups match these filters." ]
 
-        expandButton =
-            expandAlertGroup groupActive groupId receiver
-                |> Html.map (\msg -> MsgForAlertList (ActiveGroups msg))
-
-        alertCount =
-            List.length alerts
-
-        alertText =
-            if alertCount == 1 then
-                String.fromInt alertCount ++ " alert"
-
-            else
-                String.fromInt alertCount ++ " alerts"
-
-        alertEl =
-            [ span [ class "ml-1 mb-0", style "white-space" "nowrap" ] [ text alertText ] ]
-    in
-    div []
-        [ div [ class "mb-3" ] (expandButton :: labels_ ++ routeLabels_ ++ alertEl)
-        , if groupActive then
-            Html.Keyed.ul [ class "list-group mb-0" ]
-                (List.map (\alert -> ( alert.fingerprint, AlertView.view labels activeId alert )) alerts)
-
-          else
-            text ""
-        ]
+                  else
+                    div [ class "ng-groups" ]
+                        (List.map (\( index, group ) -> alertGroup activeId (expandAll || Set.member index activeGroups) index group) filtered)
+                ]
 
 
-expandAlertGroup : Bool -> Int -> ReceiverReference -> Html Int
-expandAlertGroup expanded groupId receiver =
+illustration : String -> String
+illustration name =
     let
-        icon =
-            if expanded then
-                "fa-minus"
-
-            else
-                "fa-plus"
+        mentions words =
+            List.any (\word -> String.contains word (String.toLower name)) words
     in
-    button
-        [ onClick groupId
-        , class "btn btn-outline-info border-0 mr-1 mb-1"
-        , style "margin-left" "-3rem"
-        ]
-        [ i
-            [ class ("fa " ++ icon)
-            , class "mr-2"
-            ]
-            []
-        , text receiver.name
-        ]
+    if mentions [ "disk", "storage", "filesystem", "volume" ] then
+        "disk"
+
+    else if mentions [ "database", "replica", "postgres", "sql" ] then
+        "database"
+
+    else if mentions [ "certificate", "tls", "expiry", "cert" ] then
+        "key"
+
+    else if mentions [ "latency", "slow", "time", "delay" ] then
+        "clock"
+
+    else
+        "pulse"
+
+
+alertGroup : Maybe String -> Bool -> Int -> AlertGroup -> Html Msg
+alertGroup activeId expanded index group =
+    case group.alerts of
+        [] ->
+            text ""
+
+        first :: _ ->
+            let
+                detailId =
+                    "alerts-" ++ String.fromInt index
+
+                count =
+                    List.length group.alerts
+
+                labels =
+                    Dict.toList group.labels
+
+                alertName =
+                    Dict.get "alertname" first.labels |> Maybe.withDefault "Alert"
+
+                names =
+                    List.filterMap (.labels >> Dict.get "alertname") group.alerts |> Set.fromList
+
+                name =
+                    if Set.size names > 1 then
+                        receiver
+
+                    else
+                        alertName
+
+                caption =
+                    if Set.size names > 1 then
+                        String.fromInt (Set.size names) ++ " alert rules"
+
+                    else
+                        Maybe.withDefault name (Dict.get "summary" first.annotations)
+
+                description =
+                    if Set.size names > 1 then
+                        alertName ++ " · " ++ Maybe.withDefault "First alert in this group" (Dict.get "summary" first.annotations)
+
+                    else
+                        Maybe.withDefault "" (Dict.get "description" first.annotations)
+
+                severity =
+                    List.filterMap (.labels >> Dict.get "severity") group.alerts |> Set.fromList |> Set.toList
+
+                receiver =
+                    if group.receiver.name == "unknown" then
+                        "Custom group"
+
+                    else
+                        group.receiver.name
+            in
+            section [ class "ng-group" ]
+                [ h3 []
+                    [ button
+                        [ class "ng-toggle"
+                        , onClick (MsgForAlertList (ActiveGroups index))
+                        , attribute "aria-expanded"
+                            (if expanded then
+                                "true"
+
+                             else
+                                "false"
+                            )
+                        , attribute "aria-controls" detailId
+                        ]
+                        [ span [ class "ng-group-top" ]
+                            [ img [ src ("ng/assets/icons/" ++ illustration name ++ ".svg"), alt "", width 47, height 47 ] []
+                            , span [ class "ng-group-name" ]
+                                [ span [ class "ng-title" ] [ text caption ]
+                                , if caption == name then
+                                    text ""
+
+                                  else
+                                    span [ class "ng-meta" ] [ text name ]
+                                ]
+                            , span [ class "ng-severities" ] (List.map AlertView.chip severity)
+                            ]
+                        , span [ class "ng-row" ]
+                            [ span [ class "ng-description" ] [ text description, AlertView.reading first ]
+                            , if expanded then
+                                text ""
+
+                              else
+                                graph True first
+                            ]
+                        , span [ class "ng-group-bottom" ]
+                            [ span [ class "ng-count" ]
+                                [ text
+                                    (if expanded then
+                                        "⌃ "
+
+                                     else
+                                        "⌄ "
+                                    )
+                                , text
+                                    (if count == 1 then
+                                        "1 alert"
+
+                                     else
+                                        String.fromInt count ++ " alerts"
+                                    )
+                                ]
+                            , span [ class "ng-meta" ] [ i [ class "fa fa-envelope-o mr-2" ] [], text receiver ]
+                            , titleView first
+                            ]
+                        ]
+                    ]
+                , div [ id detailId, hidden (not expanded), class "ng-detail" ]
+                    (if expanded then
+                        [ div [ class "ng-labels" ]
+                            (List.map AlertView.labelButton labels
+                                ++ List.map (\( key, val ) -> span [ class "ng-label", title "Route label" ] [ text (key ++ "=" ++ val) ]) (Dict.toList group.routeLabels)
+                            )
+                        , Html.Keyed.ul [ class "ng-alerts-list" ] (List.map (\alert -> ( alert.fingerprint, AlertView.view labels activeId alert )) group.alerts)
+                        ]
+
+                     else
+                        []
+                    )
+                ]

@@ -111,6 +111,11 @@ update msg ({ groupBar, alerts, filterBar, receiverBar, alertGroups } as model) 
                 ]
             )
 
+        ToggleActive showActive ->
+            ( model
+            , Navigation.pushUrl model.key (filteredUrl { filter | showActive = Just showActive })
+            )
+
         ToggleSilenced showSilenced ->
             ( model
             , Navigation.pushUrl model.key (filteredUrl { filter | showSilenced = Just showSilenced })
@@ -172,7 +177,10 @@ update msg ({ groupBar, alerts, filterBar, receiverBar, alertGroups } as model) 
         ActiveGroups activeGroup ->
             let
                 activeGroups_ =
-                    if Set.member activeGroup model.activeGroups then
+                    if model.expandAll then
+                        Set.remove activeGroup (allGroups alertGroups)
+
+                    else if Set.member activeGroup model.activeGroups then
                         Set.remove activeGroup model.activeGroups
 
                     else
@@ -183,13 +191,11 @@ update msg ({ groupBar, alerts, filterBar, receiverBar, alertGroups } as model) 
         ToggleExpandAll expanded ->
             let
                 allGroupLabels =
-                    case ( alertGroups, expanded ) of
-                        ( Success groups, True ) ->
-                            List.range 0 (List.length groups)
-                                |> Set.fromList
+                    if expanded then
+                        allGroups alertGroups
 
-                        _ ->
-                            Set.empty
+                    else
+                        Set.empty
             in
             ( { model
                 | expandAll = expanded
@@ -200,6 +206,16 @@ update msg ({ groupBar, alerts, filterBar, receiverBar, alertGroups } as model) 
                 , Task.succeed expanded |> Task.perform SetGroupExpandAll
                 ]
             )
+
+
+allGroups : ApiData (List AlertGroup) -> Set.Set Int
+allGroups groups =
+    case groups of
+        Success items ->
+            List.range 0 (List.length items - 1) |> Set.fromList
+
+        _ ->
+            Set.empty
 
 
 port persistGroupExpandAll : Bool -> Cmd msg

@@ -1,8 +1,12 @@
+-- Modified by Alertmanager NG for the silence filters and state tabs.
+
+
 module Views.SilenceList.Views exposing (view)
 
 import Data.SilenceStatus exposing (State(..))
 import Html exposing (..)
 import Html.Attributes exposing (..)
+import Html.Events exposing (onClick)
 import Html.Keyed
 import Html.Lazy exposing (lazy2, lazy3)
 import Silences.Types exposing (stateToString)
@@ -17,11 +21,9 @@ import Views.SilenceList.Types exposing (Model, SilenceListMsg(..), SilenceTab)
 
 view : Model -> Html Msg
 view { filterBar, tab, silences, showConfirmationDialog } =
-    div []
-        [ div [ class "mb-4" ]
-            [ label [ class "mb-2", for "filter-bar-matcher" ] [ text "Filter" ]
-            , Html.map (MsgForFilterBar >> MsgForSilenceList) (FilterBar.view { showSilenceButton = False } filterBar)
-            ]
+    div [ class "silence-library" ]
+        [ label [ for "filter-bar-matcher" ] [ text "Filter by matcher" ]
+        , Html.map (MsgForFilterBar >> MsgForSilenceList) (FilterBar.view { showSilenceButton = False } filterBar)
         , lazy2 tabsView tab silences
         , lazy3 silencesView showConfirmationDialog tab silences
         ]
@@ -29,65 +31,69 @@ view { filterBar, tab, silences, showConfirmationDialog } =
 
 tabsView : State -> ApiData (List SilenceTab) -> Html Msg
 tabsView currentTab tabs =
-    case tabs of
-        Success silencesTabs ->
-            List.map (\{ tab, count } -> tabView currentTab count tab) silencesTabs
-                |> ul [ class "nav nav-tabs mb-4" ]
+    div [ class "silence-tabs", attribute "role" "group", attribute "aria-label" "Silence state" ]
+        (case tabs of
+            Success silencesTabs ->
+                List.map (\{ tab, count } -> tabView currentTab (Just count) tab) silencesTabs
 
-        _ ->
-            List.map (tabView currentTab 0) states
-                |> ul [ class "nav nav-tabs mb-4" ]
+            _ ->
+                List.map (tabView currentTab Nothing) [ Active, Pending, Expired ]
+        )
 
 
-tabView : State -> Int -> State -> Html Msg
+tabView : State -> Maybe Int -> State -> Html Msg
 tabView currentTab count tab =
-    Utils.Views.tab tab currentTab (SetTab >> MsgForSilenceList) <|
-        case count of
-            0 ->
-                [ text (StringUtils.capitalizeFirst (stateToString tab)) ]
+    button
+        [ onClick (MsgForSilenceList (SetTab tab))
+        , attribute "aria-pressed"
+            (if tab == currentTab then
+                "true"
 
-            n ->
-                [ text (StringUtils.capitalizeFirst (stateToString tab))
-                , span
-                    [ class "badge badge-pillow badge-default align-text-top ml-2" ]
-                    [ text (String.fromInt n) ]
-                ]
+             else
+                "false"
+            )
+        ]
+        [ text (StringUtils.capitalizeFirst (stateToString tab))
+        , case count of
+            Just n ->
+                span [] [ text (String.fromInt n) ]
+
+            Nothing ->
+                text ""
+        ]
 
 
 silencesView : Maybe String -> State -> ApiData (List SilenceTab) -> Html Msg
 silencesView showConfirmationDialog tab silencesTab =
     case silencesTab of
         Success tabs ->
-            tabs
-                |> List.filter (.tab >> (==) tab)
-                |> List.head
-                |> Maybe.map .silences
-                |> Maybe.withDefault []
-                |> (\silences ->
-                        if List.isEmpty silences then
-                            Utils.Views.error "No silences found"
+            let
+                silences =
+                    tabs
+                        |> List.filter (.tab >> (==) tab)
+                        |> List.head
+                        |> Maybe.map .silences
+                        |> Maybe.withDefault []
+            in
+            if List.isEmpty silences then
+                div [ class "silence-panel silence-empty", attribute "role" "status" ]
+                    [ h2 [] [ text ("No " ++ stateToString tab ++ " silences") ]
+                    , p [] [ text "Check another state or change the filter." ]
+                    ]
 
-                        else
-                            Html.Keyed.ul [ class "list-group" ]
-                                (List.map
-                                    (\silence ->
-                                        ( silence.id
-                                        , Views.SilenceList.SilenceView.view
-                                            (showConfirmationDialog == Just silence.id)
-                                            silence
-                                        )
-                                    )
-                                    silences
-                                )
-                   )
+            else
+                Html.Keyed.ul [ class "silence-cards" ]
+                    (List.map
+                        (\silence ->
+                            ( silence.id
+                            , Views.SilenceList.SilenceView.view (showConfirmationDialog == Just silence.id) silence
+                            )
+                        )
+                        silences
+                    )
 
         Failure msg ->
             error msg
 
         _ ->
             loading
-
-
-states : List State
-states =
-    [ Active, Pending, Expired ]

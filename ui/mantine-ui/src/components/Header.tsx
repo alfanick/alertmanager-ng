@@ -1,170 +1,36 @@
-// Modified by Alertmanager NG for delivery navigation.
-import { AppShell, Burger, Button, Group, Menu, Text } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
-import { Link, NavLink, Route, Routes } from 'react-router-dom';
+// Modified by Alertmanager NG to use the common navigation and status tabs.
+import { createElement } from 'react';
 
-import { AlertsPage } from '@/pages/Alerts.page';
-import { SilencesPage } from '@/pages/Silences.page';
+import { NavLink } from 'react-router-dom';
 
-import classes from './Header.module.css';
-
-const navLinkXPadding = 'md';
-
-export const Header = () => {
-  const [mobileMenuOpened, { open, close }] = useDisclosure(false);
-
-  const mainNavPages = [
-    {
-      title: 'Alerts',
-      path: '/alerts',
-      // icon: <IconBellFilled style={navIconStyle} />,
-      element: <AlertsPage />,
-    },
-    {
-      title: 'Silences',
-      path: '/silences',
-      // icon: <IconSearch style={navIconStyle} />,
-      element: <SilencesPage />,
-    },
-  ];
-
-  const navLinks = (
+export function Header({ section }: { section: 'status' | 'config' }) {
+  const config = section === 'config';
+  const title = config ? 'Configuration' : 'Status';
+  return (
     <>
-      {mainNavPages.map((page) => (
-        <Button
-          key={page.path}
-          component={NavLink}
-          to={page.path}
-          className={classes.navLink}
-          // leftSection={page.icon}
-          px={navLinkXPadding}
-        >
-          {page.title}
-        </Button>
-      ))}
-      <Button component="a" href="../ng/delivery" className={classes.navLink} px={navLinkXPadding}>
-        Delivery
-      </Button>
-      <Menu>
-        <Routes>
-          <Route
-            path="/status"
-            element={
-              <Menu.Target>
-                <Button
-                  component={NavLink}
-                  to="/status"
-                  className={classes.navLink}
-                  px={navLinkXPadding}
-                >
-                  Status {'>'} Runtime & Build Information
-                </Button>
-              </Menu.Target>
-            }
-          />
-          <Route
-            path="/config"
-            element={
-              <Menu.Target>
-                <Button
-                  component={NavLink}
-                  to="/config"
-                  className={classes.navLink}
-                  px={navLinkXPadding}
-                >
-                  Status {'>'} Configuration
-                </Button>
-              </Menu.Target>
-            }
-          />
-          {/* Default menu item when no status pages are selected */}
-          <Route
-            path="*"
-            element={
-              <Menu.Target>
-                <Button
-                  className={classes.navLink}
-                  // leftSection={<IconServer style={navIconStyle} />}
-                  // rightSection={<IconChevronDown style={navIconStyle} />}
-                  px={navLinkXPadding}
-                >
-                  Status
-                </Button>
-              </Menu.Target>
-            }
-          />
-        </Routes>
-        <Menu.Dropdown>
-          <Menu.Item key="runtime" component={NavLink} to="/status">
-            Runtime & Build Information
-          </Menu.Item>
-          <Menu.Item key="config" component={NavLink} to="/config">
-            Configuration
-          </Menu.Item>
-        </Menu.Dropdown>
-      </Menu>
+      <title>{`${title} · Alertmanager NG`}</title>
+      {createElement('ng-header', { key: section, section, base: '..' })}
+      <header className="status-hero">
+        <img
+          src={`../ng/assets/icons/${config ? 'config' : 'pulse'}.svg`}
+          alt=""
+          width="104"
+          height="104"
+        />
+        <div>
+          <p>Alertmanager NG</p>
+          <h1>{title}</h1>
+          <p>
+            {config
+              ? 'Inspect the active routing tree, notification chains and receivers.'
+              : 'Check the running version, start time and cluster membership.'}
+          </p>
+        </div>
+      </header>
+      <nav className="status-tabs" aria-label="Status">
+        <NavLink to="/status">Runtime &amp; build</NavLink>
+        <NavLink to="/config">Configuration</NavLink>
+      </nav>
     </>
   );
-
-  const mobileNavLinks = (
-    <Menu
-      opened={mobileMenuOpened}
-      onChange={(opened) => (opened ? open() : close())}
-      menuItemTabIndex={0}
-      trapFocus={false}
-      position="bottom-end"
-    >
-      <Menu.Target>
-        <Burger
-          opened={mobileMenuOpened}
-          color="var(--mantine-color-white)"
-          aria-label="Toggle navigation menu"
-        />
-      </Menu.Target>
-      <Menu.Dropdown>
-        {mainNavPages.map((page) => (
-          <Menu.Item
-            key={page.path}
-            className={classes.menuItem}
-            component={NavLink}
-            to={page.path}
-          >
-            {page.title}
-          </Menu.Item>
-        ))}
-        <Menu.Item className={classes.menuItem} component="a" href="../ng/delivery">
-          Delivery
-        </Menu.Item>
-        <Menu.Item className={classes.menuItem} component={NavLink} to="/status">
-          Runtime & Build Information
-        </Menu.Item>
-        <Menu.Item className={classes.menuItem} component={NavLink} to="/config">
-          Configuration
-        </Menu.Item>
-      </Menu.Dropdown>
-    </Menu>
-  );
-
-  return (
-    <AppShell.Header className={classes.header}>
-      <Group h="100%" px="md" wrap="nowrap">
-        <Group className={classes.navMain} justify="space-between" wrap="nowrap">
-          <Group gap={40} wrap="nowrap">
-            <Link to="/" style={{ textDecoration: 'none', color: 'var(--mantine-color-white)' }}>
-              <Group gap={10} wrap="nowrap">
-                {/* <img src={PrometheusLogo} height={30} /> */}
-                <Text fz={20}>Alertmanager NG</Text>
-              </Group>
-            </Link>
-            <Group gap={12} visibleFrom="sm" wrap="nowrap">
-              {navLinks}
-            </Group>
-            <Group hiddenFrom="sm" ml="auto" wrap="nowrap">
-              {mobileNavLinks}
-            </Group>
-          </Group>
-        </Group>
-      </Group>
-    </AppShell.Header>
-  );
-};
+}

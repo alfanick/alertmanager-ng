@@ -2,7 +2,7 @@
 {{ define "email.default.subject" }}{{ template "__subject" . }}{{ end }}
 {{ define "email.default.html" }}
 <!--
-Modified by the Alertmanager NG contributors for private acknowledgement links.
+Modified by the Alertmanager NG contributors for private acknowledgement links and the light and dark email design.
 Style and HTML derived from https://github.com/mailgun/transactional-email-templates
 
 
@@ -28,153 +28,186 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-<meta name="viewport" content="width=device-width">
-<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-<title>{{ template "__subject" . }}</title>
-<style>
-@media only screen and (max-width: 640px) {
-  body {
-    padding: 0 !important;
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <title>{{ template "__subject" . }}</title>
+  <style>
+@media (prefers-color-scheme: dark) {
+  body,
+.paper {
+    background: #151c19 !important;
+    color: #f2f1e9 !important;
   }
 
-  h1,
-h2,
-h3,
-h4 {
-    font-weight: 800 !important;
-    margin: 20px 0 5px !important;
+  .message {
+    background: #1e2823 !important;
+  }
+
+  .brand,
+.label {
+    background: #29362f !important;
+  }
+
+  .message,
+.brand,
+.value,
+.annotation,
+h1,
+h2 {
+    color: #f2f1e9 !important;
+  }
+
+  .meta,
+.key,
+.label {
+    color: #b7c3b9 !important;
+  }
+
+  .message,
+.brand,
+.label,
+.section,
+.divider,
+.footer,
+.key,
+.annotation {
+    border-color: #3c5046 !important;
+  }
+
+  .firing {
+    color: #ffac9f !important;
+    background: #492c2a !important;
+  }
+
+  .warning {
+    color: #ffd185 !important;
+    background: #413622 !important;
+  }
+
+  .resolved {
+    color: #99dbaf !important;
+    background: #203d30 !important;
+  }
+
+  a,
+h3 {
+    color: #f49c8d !important;
+  }
+
+  .button {
+    border-color: #789486 !important;
+  }
+
+  .primary,
+.badge {
+    background: #f49c8d !important;
+    color: #18211c !important;
+    border-color: #f49c8d !important;
+  }
+}
+@media only screen and (max-width: 560px) {
+  .outer {
+    padding: 12px 8px !important;
+  }
+
+  .brand,
+.content {
+    padding: 18px !important;
   }
 
   h1 {
-    font-size: 22px !important;
+    font-size: 25px !important;
   }
 
-  h2 {
-    font-size: 18px !important;
+  .button {
+    display: block !important;
+    margin-right: 0 !important;
   }
 
-  h3 {
-    font-size: 16px !important;
+  .key,
+.annotation {
+    display: block !important;
+    width: auto !important;
   }
 
-  .container {
-    padding: 0 !important;
-    width: 100% !important;
+  .key {
+    border-bottom: 0 !important;
+    padding-bottom: 0 !important;
   }
 
-  .content {
-    padding: 0 !important;
-  }
-
-  .content-wrap {
-    padding: 10px !important;
-  }
-
-  .invoice {
-    width: 100% !important;
+  .annotation {
+    padding-top: 2px !important;
   }
 }
 </style>
 </head>
+<body style="margin: 0; background: #faf8f1; color: #1b2c25; font: 15px/1.55 system-ui, sans-serif;">
+  <table class="paper" role="presentation" cellpadding="0" cellspacing="0" style="border-spacing: 0; table-layout: fixed; width: 100%; margin: 0; background: #faf8f1; color: #1b2c25; font: 15px/1.55 system-ui, sans-serif;" width="100%"><tr><td class="outer" style="vertical-align: top; text-align: left; word-wrap: break-word; overflow-wrap: anywhere; padding: 32px 16px;" valign="top" align="left">
+    <table class="message" role="presentation" cellpadding="0" cellspacing="0" style="border-spacing: 0; table-layout: fixed; width: 100%; background: #fffef9; border: 1px solid #d3d9cd; border-radius: 12px; margin: 0 auto; max-width: 680px;" width="100%">
+      <tr><td class="brand" style="vertical-align: top; text-align: left; word-wrap: break-word; overflow-wrap: anywhere; font: bold 22px/1.25 Georgia, serif; padding: 22px 34px; background: #f0efe6; border-bottom: 1px solid #d3d9cd; border-radius: 11px 11px 0 0;" valign="top" align="left"><span class="badge" style="display: inline-block; font: bold 13px/30px monospace; width: 30px; text-align: center; vertical-align: middle; color: #fffef9; background: #883851; border-radius: 8px; margin-right: 6px;">NG</span> {{ template "__alertmanager" . }}</td></tr>
+      <tr><td class="content" style="vertical-align: top; text-align: left; word-wrap: break-word; overflow-wrap: anywhere; padding: 28px 34px;" valign="top" align="left">
+        <h1 style="margin: 0; font: bold 32px/1.15 Georgia, serif; letter-spacing: -0.025em;">{{ len .Alerts }} alert{{ if ne (len .Alerts) 1 }}s{{ end }}{{ with .GroupLabels.alertname }} for {{ . }}{{ end }}</h1>
+        {{ with .GroupLabels.Remove (stringSlice "alertname") }}<p class="meta" style="margin: 0; font: 12px/1.5 monospace; color: #59645d;">{{ .SortedPairs }}</p>{{ end }}
+        <div class="buttons" style="margin-top: 12px;">
+          {{ if .AckURL }}
+          <a class="button primary" href="{{ .AckURL }}" style="display: inline-block; border: 1px solid #76877d; border-radius: 7px; padding: 11px 15px; margin: 8px 6px 0 0; text-align: center; font: bold 14px/1.5 system-ui, sans-serif; text-decoration: none; background: #883851; border-color: #883851; color: #fffef9;">Acknowledge</a>
+          <a class="button" href="{{ template "__alertmanagerURL" . }}" style="color: #883851; display: inline-block; border: 1px solid #76877d; border-radius: 7px; padding: 11px 15px; margin: 8px 6px 0 0; text-align: center; font: bold 14px/1.5 system-ui, sans-serif; text-decoration: none;">View in {{ template "__alertmanager" . }}</a>
+          {{ else }}
+          <a class="button primary" href="{{ template "__alertmanagerURL" . }}" style="display: inline-block; border: 1px solid #76877d; border-radius: 7px; padding: 11px 15px; margin: 8px 6px 0 0; text-align: center; font: bold 14px/1.5 system-ui, sans-serif; text-decoration: none; background: #883851; border-color: #883851; color: #fffef9;">View in {{ template "__alertmanager" . }}</a>
+          {{ end }}
+        </div>
 
-<body itemscope itemtype="https://schema.org/EmailMessage" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: none; height: 100%; line-height: 1.6em; background-color: #f6f6f6; width: 100%;">
-
-<table class="body-wrap" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; background-color: #f6f6f6; width: 100%;" width="100%" bgcolor="#f6f6f6">
-  <tr style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-    <td style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; vertical-align: top;" valign="top"></td>
-    <td class="container" width="600" style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; vertical-align: top; display: block; max-width: 600px; margin: 0 auto; clear: both;" valign="top">
-      <div class="content" style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; max-width: 600px; margin: 0 auto; display: block; padding: 20px;">
-        <table class="main" width="100%" cellpadding="0" cellspacing="0" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; background-color: #fff; border: 1px solid #e9e9e9; border-radius: 3px;" bgcolor="#fff">
-          <tr style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-            {{ if gt (len .Alerts.Firing) 0 }}
-            <td class="alert alert-warning" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; vertical-align: top; font-size: 16px; color: #fff; font-weight: 500; padding: 20px; text-align: center; border-radius: 3px 3px 0 0; background-color: #E6522C;" valign="top" align="center" bgcolor="#E6522C">
-              {{ .Alerts | len }} alert{{ if gt (len .Alerts) 1 }}s{{ end }} for {{ range .GroupLabels.SortedPairs }}
-                {{ .Name }}={{ .Value }}
-              {{ end }}
-            </td>
+        {{ range $index, $alerts := list .Alerts.Firing .Alerts.Resolved }}
+        {{ if $alerts }}
+        <div class="section" style="margin-top: 21px; padding-top: 21px; border-top: 1px solid #d3d9cd;">
+          {{ if eq $index 1 }}
+          <span class="status resolved" style="font: bold 12px/1.5 monospace; text-transform: uppercase; letter-spacing: 0.06em; display: inline-block; padding: 4px 9px; border-radius: 5px; color: #18604a; background: #e1f1e7;">Resolved · {{ len $alerts }}</span>
+          {{ else if eq $.CommonLabels.severity "warning" }}
+          <span class="status warning" style="font: bold 12px/1.5 monospace; text-transform: uppercase; letter-spacing: 0.06em; display: inline-block; padding: 4px 9px; border-radius: 5px; color: #834608; background: #f9edcf;">Firing · {{ len $alerts }}</span>
+          {{ else }}
+          <span class="status firing" style="font: bold 12px/1.5 monospace; text-transform: uppercase; letter-spacing: 0.06em; display: inline-block; padding: 4px 9px; border-radius: 5px; color: #a42e31; background: #fbe8e2;">Firing · {{ len $alerts }}</span>
+          {{ end }}
+          {{ range $i, $alert := $alerts }}
+          {{ if $i }}<hr class="divider" style="border: none; border-top: 1px solid #d3d9cd; margin: 20px 0 0;">{{ end }}
+          <div class="alert" style="padding-top: 14px;">
+            <h2 style="margin: 0; font: bold 23px/1.25 Georgia, serif; margin-bottom: 4px;">{{ or .Labels.instance .Labels.alertname "Alert" }}</h2>
+            {{ if eq $index 0 }}
+              {{ if not .StartsAt.IsZero }}<p class="meta" style="margin: 0; font: 12px/1.5 monospace; color: #59645d;">Since {{ .StartsAt.UTC | date "2006-01-02 15:04:05 MST" }}</p>{{ end }}
             {{ else }}
-            <td class="alert alert-good" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; vertical-align: top; font-size: 16px; color: #fff; font-weight: 500; padding: 20px; text-align: center; border-radius: 3px 3px 0 0; background-color: #68B90F;" valign="top" align="center" bgcolor="#68B90F">
-              {{ .Alerts | len }} alert{{ if gt (len .Alerts) 1 }}s{{ end }} for {{ range .GroupLabels.SortedPairs }}
-                {{ .Name }}={{ .Value }} 
-              {{ end }}
-            </td>
+              {{ if not .EndsAt.IsZero }}<p class="meta" style="margin: 0; font: 12px/1.5 monospace; color: #59645d;">Resolved {{ .EndsAt.UTC | date "2006-01-02 15:04:05 MST" }}</p>{{ end }}
             {{ end }}
-          </tr>
-          <tr style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-            <td class="content-wrap" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; vertical-align: top; padding: 30px;" valign="top">
-              <table width="100%" cellpadding="0" cellspacing="0" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-                <tr style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-                  <td class="content-block" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; vertical-align: top; padding: 0 0 20px;" valign="top">
-                    <a href="{{ template "__alertmanagerURL" . }}" class="btn-primary" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; text-decoration: none; color: #FFF; background-color: #348eda; border: solid #348eda; border-width: 10px 20px; line-height: 2em; font-weight: bold; text-align: center; cursor: pointer; display: inline-block; border-radius: 5px; text-transform: capitalize;">View in {{ template "__alertmanager" . }}</a>{{ if .AckURL }}
-                    <a href="{{ .AckURL }}" class="btn-primary" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; text-decoration: none; color: #FFF; background-color: #348eda; border: solid #348eda; border-width: 10px 20px; line-height: 2em; font-weight: bold; text-align: center; cursor: pointer; display: inline-block; border-radius: 5px; text-transform: capitalize;">Acknowledge</a>{{ end }}
-                  </td>
-                </tr>
-                {{ if gt (len .Alerts.Firing) 0 }}
-                <tr style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-                  <td class="content-block" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; vertical-align: top; padding: 0 0 20px;" valign="top">
-                    <strong style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">[{{ .Alerts.Firing | len }}] Firing</strong>
-                  </td>
-                </tr>
-                {{ end }}
-                {{ range .Alerts.Firing }}
-                <tr style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-                  <td class="content-block" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; vertical-align: top; padding: 0 0 20px;" valign="top">
-                    <strong style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">Labels</strong><br style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-                    {{ range .Labels.SortedPairs }}{{ .Name }} = {{ .Value }}<br style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">{{ end }}
-                    {{ if gt (len .Annotations) 0 }}<strong style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">Annotations</strong><br style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">{{ end }}
-                    {{ range .Annotations.SortedPairs }}{{ .Name }} = {{ .Value }}<br style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">{{ end }}
-                    <a href="{{ .GeneratorURL }}" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; color: #348eda; text-decoration: underline;">Source</a><br style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-                  </td>
-                </tr>
-                {{ end }}
-
-                {{ if gt (len .Alerts.Resolved) 0 }}
-                  {{ if gt (len .Alerts.Firing) 0 }}
-                <tr style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-                  <td class="content-block" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; vertical-align: top; padding: 0 0 20px;" valign="top">
-                    <br style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-                    <hr style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-                    <br style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-                  </td>
-                </tr>
-                  {{ end }}
-                <tr style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-                  <td class="content-block" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; vertical-align: top; padding: 0 0 20px;" valign="top">
-                    <strong style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">[{{ .Alerts.Resolved | len }}] Resolved</strong>
-                  </td>
-                </tr>
-                {{ end }}
-                {{ range .Alerts.Resolved }}
-                <tr style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-                  <td class="content-block" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; vertical-align: top; padding: 0 0 20px;" valign="top">
-                    <strong style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">Labels</strong><br style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-                    {{ range .Labels.SortedPairs }}{{ .Name }} = {{ .Value }}<br style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">{{ end }}
-                    {{ if gt (len .Annotations) 0 }}<strong style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">Annotations</strong><br style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">{{ end }}
-                    {{ range .Annotations.SortedPairs }}{{ .Name }} = {{ .Value }}<br style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">{{ end }}
-                    <a href="{{ .GeneratorURL }}" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; color: #348eda; text-decoration: underline;">Source</a><br style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-                  </td>
-                </tr>
-                {{ end }}
-              </table>
-            </td>
-          </tr>
-        </table>
-
-        <div class="footer" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; width: 100%; clear: both; color: #999; padding: 20px;">
-          <table width="100%" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-            <tr style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px;">
-              <td class="aligncenter content-block" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; vertical-align: top; padding: 0 0 20px; text-align: center; color: #999; font-size: 12px;" valign="top" align="center"><a href="{{ .ExternalURL }}" style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; text-decoration: underline; color: #999; font-size: 12px;">Sent by {{ template "__alertmanager" . }}</a></td>
-            </tr>
-          </table>
-        </div></div>
-    </td>
-    <td style="margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; box-sizing: border-box; font-size: 14px; vertical-align: top;" valign="top"></td>
-  </tr>
-</table>
-
+            <h3 style="margin: 0; font: bold 12px/1.5 monospace; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 16px; margin-bottom: 6px; color: #883851;">Labels</h3>
+            {{ range .Labels.SortedPairs }}
+              {{ if and $.ExternalURL (match "^[A-Za-z_][A-Za-z0-9_]*$" .Name) }}
+              <a class="label" href="{{ $.ExternalURL }}/#/alerts?filter={{ printf "{%s=%s}" .Name (toJson .Value) }}" style="font: 12px/1.5 monospace; color: #59645d; display: inline-block; max-width: 100%; box-sizing: border-box; margin: 0 3px 6px 0; padding: 4px 7px; background: #f0efe6; border: 1px solid #d3d9cd; border-radius: 5px; text-decoration: none;">{{ .Name }}<span class="value" style="color: #1b2c25;">={{ .Value }}</span></a>
+              {{ else }}
+              <span class="label" style="font: 12px/1.5 monospace; color: #59645d; display: inline-block; max-width: 100%; box-sizing: border-box; margin: 0 3px 6px 0; padding: 4px 7px; background: #f0efe6; border: 1px solid #d3d9cd; border-radius: 5px; text-decoration: none;">{{ .Name }}<span class="value" style="color: #1b2c25;">={{ .Value }}</span></span>
+              {{ end }}
+            {{ end }}
+            {{ if .Annotations }}
+            <h3 style="margin: 0; font: bold 12px/1.5 monospace; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 16px; margin-bottom: 6px; color: #883851;">Annotations</h3>
+            <table cellpadding="0" cellspacing="0" aria-label="Annotations" style="border-spacing: 0; table-layout: fixed; width: 100%;" width="100%">
+              {{ range .Annotations.SortedPairs }}
+              <tr><th scope="row" class="key" style="vertical-align: top; text-align: left; word-wrap: break-word; overflow-wrap: anywhere; font: 12px/1.5 monospace; color: #59645d; border-bottom: 1px solid #d3d9cd; padding: 8px 0; width: 28%; padding-right: 12px;" width="28%" valign="top" align="left">{{ .Name }}</th><td class="annotation" style="vertical-align: top; text-align: left; word-wrap: break-word; overflow-wrap: anywhere; border-bottom: 1px solid #d3d9cd; padding: 8px 0; font-size: 14px;" valign="top" align="left">{{ .Value }}</td></tr>
+              {{ end }}
+            </table>
+            {{ end }}
+            {{ if .GeneratorURL }}<p class="source" style="margin: 0; margin-top: 14px; font-size: 14px;"><a href="{{ or .SourceURL .GeneratorURL }}" style="color: #883851;">Source</a></p>{{ end }}
+          </div>
+          {{ end }}
+        </div>
+        {{ end }}
+        {{ end }}
+        <p class="footer" style="margin: 0; margin-top: 21px; padding-top: 21px; border-top: 1px solid #d3d9cd; font-size: 13px;"><a href="{{ .ExternalURL }}" style="color: #883851;">Sent by {{ template "__alertmanager" . }}</a></p>
+      </td></tr>
+    </table>
+  </td></tr></table>
 </body>
 </html>
 

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 64 64" role="img">
+  <title>Confirmation</title>
+  <rect x="1" y="1" width="62" height="62" rx="16" fill="#123e30"/>
+  <path d="M1 34V17A16 16 0 0 1 17 1h30a16 16 0 0 1 16 16v9L43 37Q22 48 1 34Z" fill="#23634c"/>
+  <g stroke-linecap="round" stroke-linejoin="round" stroke-width="3.1" stroke="#fff7e2" fill="none">
+
+    <path d="M14 22q3 19 18 29 18-12 18-33l-18-6-18 6Z" fill="#123e30"/>
+    <path d="M23 30l6 6 12-13" stroke="#ffda7c" stroke-width="4"/>
+  </g>
+</svg>

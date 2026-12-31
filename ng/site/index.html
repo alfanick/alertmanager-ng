@@ -1,80 +1,176 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Alertmanager NG — Ordered failover for Prometheus alerts</title>
-<meta name="description" content="Try a notification chain, explore retry timing and install signed Alertmanager NG builds. Compatible with Prometheus and Grafana.">
-<link rel="canonical" href="https://alfanick.github.io/alertmanager-ng/">
-<meta name="theme-color" content="#0c2733">
-<meta property="og:title" content="Alertmanager NG">
-<meta property="og:description" content="Ordered receiver failover, durable backoff and private acknowledgement links for Prometheus alerts.">
-<meta property="og:url" content="https://alfanick.github.io/alertmanager-ng/">
-<meta property="og:type" content="website">
-<meta property="og:image" content="https://alfanick.github.io/alertmanager-ng/social.png">
-<meta property="og:image:alt" content="An alert routes around a rate-limited receiver to a backup that accepts it">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css">
-<script src="demo.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Alertmanager NG — Ordered failover for Prometheus alerts</title>
+  <meta name="description" content="Try a notification chain, explore retry timing and install signed Alertmanager NG builds. Compatible with Prometheus and Grafana.">
+  <link rel="canonical" href="https://alfanick.github.io/alertmanager-ng/">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#883851">
+  <meta property="og:title" content="Alertmanager NG">
+  <meta property="og:description" content="Ordered receiver failover, durable backoff and private acknowledgement links for Prometheus alerts.">
+  <meta property="og:url" content="https://alfanick.github.io/alertmanager-ng/">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://alfanick.github.io/alertmanager-ng/social.png">
+  <meta property="og:image:alt" content="Alertmanager NG routes a critical alert around a rate-limited push receiver to an email backup.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="mark.svg">
+  <script src="shared/appearance.js"></script>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="demo.js" defer></script>
 </head>
-<body>
-<header><nav class="wrap"><a class="brand" href="./"><img width="40" height="40" alt="" src="mark.svg">Alertmanager <span>NG</span></a>
-<a href="#start">Quickstart</a><a href="#retry">Backoff</a><a href="#verify">Verify</a><a href="https://github.com/alfanick/alertmanager-ng">GitHub ↗</a></nav></header>
-<main>
-<div class="night"><div class="wrap split hero">
-<div><small>Prometheus Alertmanager · Independent distribution</small>
-<h1>When push fails,<br><em>email takes over.</em></h1>
-<p>Try receivers in order. Stop on acceptance. Keep critical reminders with the channel that reached you. All in one Alertmanager process.</p>
-<div class="actions"><a class="button" href="#start">Get started ↓</a><a href="https://github.com/alfanick/alertmanager-ng/blob/main/ng/delivery.md">Operator guide ↗</a></div>
-</div>
-<div class="panel">
-<div class="cap"><strong>Delivery simulator</strong><small>Local demo</small></div>
-<div class="choices" aria-label="Simulated primary response" role="group">
-<button data-case="limit" aria-pressed="true">429 limit</button><button data-case="ok" aria-pressed="false">Accepted</button><button data-case="slow" aria-pressed="false">Timeout</button><button data-case="down" aria-pressed="false">Both fail</button>
-</div>
-<div aria-live="polite">
-<ol><li><strong>DiskSpaceLow</strong><span>Critical · firing</span></li>
-<li id="first" class="fail"><strong>Pushover</strong><span>429 · cooling down</span></li>
-<li id="second"><strong>SMTP backup</strong><span>250 · accepted</span></li></ol>
-<p id="result">Email carries the private acknowledgement link. A reminder follows in one hour if the alert is still active and unacknowledged.</p>
-</div></div></div></div>
-<div class="wrap strip"><strong>API v2</strong> Prometheus &amp; Grafana <strong>Linux</strong> amd64 &amp; arm64 <strong>Signed</strong> OpenPGP &amp; Cosign <strong>License</strong> Apache 2.0</div>
-<section class="wrap split" id="start"><div>
-<small>01 / Configure</small><h2>Start with two receivers.</h2>
-<p>Keep your routes, silences and inhibition rules. Add a named chain and route critical alerts to it. Each step references one ordinary receiver with a single integration.</p>
-<p>Use a private HTTPS origin for acknowledgements and persistent storage for delivery history. Chains and managed backoff require a single instance. Standard configurations retain upstream clustering.</p>
-<a href="https://github.com/alfanick/alertmanager-ng/blob/main/ng/examples/push-email.yml">Full Pushover and SMTP example ↗</a>
-</div><div class="code"><div class="cap"><span>alertmanager.yml · excerpt</span><button data-copy="example">Copy</button></div>
-<pre id="example"><code>receivers:
-  - name: on-call
-    chain:
-      steps:
-        - receiver: push
-          timeout: 4s
-        - receiver: mail
-          timeout: 6s
-      acknowledgement:
-        required: true
-        repeat_interval: 1h</code></pre></div></section>
-<div class="tint"><section class="wrap split" id="retry"><div>
-<small>02 / Tune</small><h2>Give a busy receiver time.</h2>
-<p>Each failed attempt increases the delay for that receiver. Other destinations can still accept new alerts. A successful request resets the delay.</p>
-<p>Try different ceilings. This chart shows the local schedule with jitter disabled. A provider’s retry deadline can extend the wait. Pushover quota exhaustion pauses the application until its reset.</p>
-<a href="https://github.com/alfanick/alertmanager-ng/blob/main/ng/examples/backoff.yml">Standalone backoff example ↗</a>
-</div><div class="chart">
-<div class="cap"><strong>Wait after each failure</strong><label>Cap <select id="limit"><option value="300">5 min</option><option value="900">15 min</option><option value="3600" selected>1 hour</option></select></label></div>
-<div id="bars" aria-live="polite"></div>
-<p>30 seconds initially · ×2 on failure</p>
-</div></section></div>
-<section class="wrap" id="verify"><small>03 / Install</small>
-<h2>Verify before you deploy.</h2>
-<p>Use the signed manifest to select an immutable digest. The release includes binaries, Docker archives and SPDX inventories for both platforms. Check the key fingerprint and verify the workflow identity before pulling an image.</p>
-<div class="actions"><a class="button" id="release" href="https://github.com/alfanick/alertmanager-ng/releases/latest">Download release ↗</a>
-<a href="https://github.com/alfanick/alertmanager-ng/blob/main/ng/verification.md">Verification commands ↗</a></div>
-<div class="ledger"><div><small>Release signing key</small><a href="signing-key.asc">793B 63AC 8A74 83AC 549D 54EC 4ABE 3EF8 0D4B 4F33</a></div>
-<div><small>Signed image manifest</small><a href="images.json" id="digest">images.json</a></div>
-<div><small>File integrity</small><a href="SHA256SUMS">SHA256SUMS</a> · <a href="SHA256SUMS.asc">Signature</a></div></div>
-</section></main>
-<footer><div class="wrap"><strong>Alertmanager NG</strong> · Independent fork of <a href="https://github.com/prometheus/alertmanager">Prometheus Alertmanager</a> · <a href="https://github.com/alfanick/alertmanager-ng/blob/main/LICENSE">Apache 2.0</a> · <a href="https://github.com/alfanick/alertmanager-ng/security/policy">Security</a></div></footer>
-</body></html>
+<body id="overview">
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <a class="brand" href="./"><img width="32" height="32" alt="" src="mark.svg">Alertmanager NG</a>
+    <nav aria-label="Project">
+      <a href="#overview">Overview</a>
+      <a href="#start">Quickstart</a>
+      <a href="#retry">Backoff</a>
+      <a href="#verify">Downloads</a>
+    </nav>
+    <a class="github" href="https://github.com/alfanick/alertmanager-ng">GitHub ↗</a>
+    <label class="appearance">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path class="system" d="M4 4h16q1 0 1 1v11H3V5q0-1 1-1zM12 16v4M8 20h8"/>
+        <path class="dark" d="M20 14A9 9 0 1 1 10 3a9 9 0 0 0 10 11Z"/>
+        <path class="light" d="M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/>
+      </svg>
+      <select aria-label="Appearance" data-appearance>
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
+  </header>
+  <main id="main">
+    <section class="site-pair site-intro">
+      <div>
+        <img src="mark.svg" width="86" height="86" alt="">
+        <p class="kicker">Independent distribution of Prometheus Alertmanager</p>
+        <h1>When push fails,<br><em>email takes over.</em></h1>
+        <p>Alertmanager NG tries receivers in order and stops at the first acceptance. Keep your routes, silences and inhibition rules.</p>
+        <div class="buttons">
+          <a class="button primary" href="#start">Get started ↓</a>
+          <a class="button" href="https://github.com/alfanick/alertmanager-ng/blob/main/ng/delivery.md">Operator guide ↗</a>
+        </div>
+      </div>
+      <div class="panel site-demo">
+        <div class="between"><h2>Delivery simulator</h2><small>Local demo</small></div>
+        <div role="group" aria-label="Simulated receiver response" class="site-cases">
+          <button data-case="limit" aria-pressed="true">429 limit</button>
+          <button data-case="ok" aria-pressed="false">Accepted</button>
+          <button data-case="slow" aria-pressed="false">Timeout</button>
+          <button data-case="down" aria-pressed="false">Both fail</button>
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+          <ol>
+            <li><img src="shared/icons/disk.svg" alt="" width="36" height="36"><strong>DiskSpaceLow</strong><span class="chip critical">Critical</span></li>
+            <li id="first"><img src="mark.svg" alt="" width="36" height="36"><strong>Pushover</strong><span class="chip warning">429 · Rate limited</span></li>
+            <li id="second"><img src="shared/icons/mail.svg" alt="" width="36" height="36"><strong>SMTP backup</strong><span class="chip success">250 · Accepted</span></li>
+          </ol>
+          <p id="result" class="note">Email carries the private acknowledgement link. If the alert is still active and unacknowledged, a reminder follows in one hour.</p>
+        </div>
+      </div>
+    </section>
+    <div class="site-facts">
+      <p><strong>API v2</strong> Prometheus &amp; Grafana</p>
+      <p><strong>Linux</strong> amd64 &amp; arm64</p>
+      <p><strong>Signed</strong> OpenPGP &amp; Cosign</p>
+      <p><strong>License</strong> Apache 2.0</p>
+    </div>
+    <section class="site-pair site-tour">
+      <div>
+        <p class="kicker"><img src="shared/icons/pulse.svg" width="40" height="40" alt="">Operator view</p>
+        <h2>See which alerts need attention.</h2>
+        <p>Filter by receiver or label. Expand a group to inspect the affected instances. <a href="https://github.com/alfanick/alertmanager-ng/blob/main/ng/grafana.md">Optional Grafana snapshots</a> show each event in context.</p>
+        <p>Choose light, dark or your system setting. The screenshot follows your selection.</p>
+      </div>
+      <a class="shot light-shot" href="screenshots/alerts-light.png">
+        <img loading="lazy" src="screenshots/alerts-light.png" width="1440" height="1120" alt="Open the full-size Alerts page with example alert groups in light mode">
+      </a>
+      <a class="shot dark-shot" href="screenshots/alerts-dark.png">
+        <img loading="lazy" src="screenshots/alerts-dark.png" width="1440" height="1120" alt="Open the full-size Alerts page with example alert groups in dark mode">
+      </a>
+    </section>
+    <section id="start" class="site-pair">
+      <div>
+        <p class="kicker"><img src="shared/icons/config.svg" width="40" height="40" alt="">01 / Quickstart</p>
+        <h2>Start with two receivers.</h2>
+        <p>Define one push receiver and one email receiver, each with a single integration. Route critical alerts to the <code>on-call</code> chain.</p>
+        <p>Run a single instance with durable storage. Use a private HTTPS address for acknowledgement links. Standard configurations retain upstream clustering.</p>
+        <a href="https://github.com/alfanick/alertmanager-ng/blob/main/ng/examples/push-email.yml">Full Pushover and SMTP example ↗</a>
+      </div>
+      <div class="panel site-example">
+        <div class="between">
+          <small>alertmanager.yml · excerpt</small>
+          <button data-copy="example" aria-live="polite">Copy</button>
+        </div>
+        <pre id="example" tabindex="0" aria-label="Configuration example"><code><b>receivers</b>:
+  - <b>name</b>: on-call
+    <b>chain</b>:
+      <b>steps</b>:
+        - <b>receiver</b>: push
+          <b>timeout</b>: 4s
+        - <b>receiver</b>: mail
+          <b>timeout</b>: 6s
+      <b>acknowledgement</b>:
+        <b>required</b>: true
+        <b>repeat_interval</b>: 1h</code></pre>
+      </div>
+    </section>
+    <section id="retry" class="site-pair">
+      <div>
+        <p class="kicker"><img src="shared/icons/clock.svg" width="40" height="40" alt="">02 / Backoff</p>
+        <h2>Give a busy receiver time.</h2>
+        <p>Each failure increases the wait for that receiver. Other destinations can still accept alerts. A successful request resets the delay.</p>
+        <p>Choose a cap to see how quickly the wait levels off. This example disables jitter. A provider’s retry deadline can extend the wait beyond the cap. If Pushover runs out of quota, NG waits for it to reset.</p>
+        <a href="https://github.com/alfanick/alertmanager-ng/blob/main/ng/examples/backoff.yml">Standalone backoff example ↗</a>
+      </div>
+      <div class="panel site-chart">
+        <div class="between">
+          <h3>Wait after each failure</h3>
+          <label>Cap
+            <select id="limit">
+              <option value="300">5 min</option>
+              <option value="900">15 min</option>
+              <option value="3600" selected>1 hour</option>
+            </select>
+          </label>
+        </div>
+        <ol aria-live="polite" aria-atomic="true" id="bars"></ol>
+        <p class="note">Start at 30 seconds · Double after each failure</p>
+      </div>
+    </section>
+    <section id="verify" class="site-pair">
+      <div>
+        <p class="kicker"><img src="shared/icons/key.svg" width="40" height="40" alt="">03 / Downloads</p>
+        <h2>Verify before you deploy.</h2>
+        <p>Each release includes Linux binaries, Docker archives and SPDX inventories. Verify the signing key and workflow identity, then pin the image digest from the signed manifest.</p>
+        <div class="buttons">
+          <a class="button primary" id="release" href="https://github.com/alfanick/alertmanager-ng/releases/latest">Download release ↗</a>
+          <a href="https://github.com/alfanick/alertmanager-ng/blob/main/ng/verification.md">Verification commands ↗</a>
+        </div>
+      </div>
+      <div class="panel site-ledger">
+        <h3>Signed release files</h3>
+        <dl>
+          <div><dt>Public key</dt><dd><a href="signing-key.asc">signing-key.asc</a></dd></div>
+          <div><dt>File checksums</dt><dd><a href="SHA256SUMS">SHA256SUMS</a> · <a href="SHA256SUMS.asc">Signature</a></dd></div>
+          <div><dt>Image manifest</dt><dd><a href="images.json" id="digest">images.json</a></dd></div>
+        </dl>
+        <p class="meta">Signing key fingerprint<br>793B 63AC 8A74 83AC 549D 54EC 4ABE 3EF8 0D4B 4F33</p>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <span><strong>Alertmanager NG</strong> · Independent fork of <a href="https://github.com/prometheus/alertmanager">Prometheus Alertmanager</a></span>
+    <a href="https://github.com/alfanick/alertmanager-ng/blob/main/LICENSE">Apache 2.0</a>
+    <a href="https://github.com/alfanick/alertmanager-ng/security/policy">Security</a>
+    <a href="https://github.com/alfanick/alertmanager-ng">GitHub ↗</a>
+    <a href="#overview">Back to top ↑</a>
+  </footer>
+</body>
+</html>

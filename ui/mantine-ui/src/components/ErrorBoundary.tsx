@@ -1,7 +1,6 @@
-// import { IconAlertTriangle } from "@tabler/icons-react";
+// Modified by Alertmanager NG to keep failed requests in the shared layout.
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
-import { Alert } from '@mantine/core';
 import { useLocation } from 'react-router-dom';
 
 interface Props {
@@ -30,16 +29,13 @@ class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.error !== null) {
       return (
-        <Alert
-          color="red"
-          title={this.props.title || 'Error querying page data'}
-          // icon={<IconAlertTriangle />}
-          maw={500}
-          mx="auto"
-          mt="lg"
-        >
-          <strong>Error:</strong> {this.state.error.message}
-        </Alert>
+        <section className="status-panel status-error" role="alert">
+          <h2>{this.props.title || 'Could not load this page'}</h2>
+          <p>{this.state.error.message}</p>
+          <button type="button" onClick={() => window.location.reload()}>
+            Try again
+          </button>
+        </section>
       );
     }
 

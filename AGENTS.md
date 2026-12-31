@@ -7,8 +7,8 @@ Guidance for AI coding agents working in this repository. Keep this file concise
 Alertmanager handles alerts sent by clients such as Prometheus. It deduplicates, groups, routes, silences, and inhibits alerts, and dispatches them to receiver integrations (email, PagerDuty, Slack, webhook, etc.).
 
 - Language: Go (see `go.mod` for the required version, currently `go 1.26`).
-- Frontend (legacy): Elm app under `ui/app/` (Node version pinned in `.nvmrc`).
-- Frontend (new): React + TypeScript + Mantine under `ui/mantine-ui/`.
+- Frontend (alerts, silences and settings): Elm app under `ui/app/` (Node version pinned in `.nvmrc`).
+- Frontend (status and configuration): React + TypeScript + Mantine under `ui/mantine-ui/`.
 - API: OpenAPI v2 spec in `api/v2/openapi.yaml`; Go server/client/models are generated via `scripts/swagger.sh`.
 - Module path: `github.com/prometheus/alertmanager`.
 
@@ -35,6 +35,7 @@ Top‑level packages worth knowing:
 - `matcher/` — label matcher parsing (used by routes, silences, inhibitions).
 - `featurecontrol/` — feature flags wired through `--enable-feature`.
 - `limit/`, `httpserver/`, `tracing/` — server plumbing.
+- `ng/` — NG delivery, acknowledgements, optional Grafana links and snapshots. Shared navigation, theme and artwork live in `ng/site/shared/`. Use synthetic data for screenshots and run `ng/test-site` for asset and link checks.
 - `ui/web.go` — embeds the built UI assets and serves them.
 - `examples/`, `doc/examples/` — example configs and HA setups.
 - `test/with_api_v2/` and `test/cli/` — integration/e2e tests.

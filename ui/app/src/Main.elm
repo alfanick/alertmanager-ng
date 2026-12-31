@@ -26,7 +26,7 @@ main =
         , update = update
         , view =
             \model ->
-                { title = "Alertmanager"
+                { title = Views.title model.route ++ " · Alertmanager NG"
                 , body = [ Views.view model ]
                 }
         , subscriptions = always Sub.none

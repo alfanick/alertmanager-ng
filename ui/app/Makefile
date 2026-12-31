@@ -84,7 +84,7 @@ endif
 .PHONY: build
 build: dist/.build_stamp
 
-dist/.build_stamp: $(ELM_FILES) index.html vite.config.mjs package-lock.json
+dist/.build_stamp: $(ELM_FILES) $(wildcard src/*.js src/*.mjs src/assets/*.css) index.html vite.config.mjs package-lock.json
 	@echo ">> building frontend"
 	$(MAKE) node_modules
 	$(NPM) run build

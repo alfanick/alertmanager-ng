@@ -1,26 +1,24 @@
-// import { IconProps } from "@tabler/icons-react";
-import type { ComponentType, FC, ReactNode, SVGProps } from 'react';
+// Modified by Alertmanager NG for the runtime and build summaries.
+import type { ReactNode } from 'react';
 
-import { Card, em, Group } from '@mantine/core';
-
-const infoPageCardTitleIconStyle = { width: em(17.5), height: em(17.5) };
-
-const InfoPageCard: FC<{
+export default function InfoPageCard({
+  children,
+  title,
+  icon,
+}: {
   children: ReactNode;
-  title?: string;
-  icon?: ComponentType<SVGProps<SVGSVGElement>>;
-}> = ({ children, title, icon: Icon }) => {
+  title: string;
+  icon: string;
+}) {
   return (
-    <Card shadow="xs" withBorder p="md">
-      {title && (
-        <Group wrap="nowrap" align="center" ml="xs" mb="sm" gap="xs" fz="xl" fw={600}>
-          {Icon && <Icon style={infoPageCardTitleIconStyle} />}
-          {title}
-        </Group>
-      )}
-      {children}
-    </Card>
+    <section className="status-panel">
+      <h2>
+        <img src={`../ng/assets/icons/${icon}.svg`} width="40" height="40" alt="" />
+        {title}
+      </h2>
+      <table>
+        <tbody>{children}</tbody>
+      </table>
+    </section>
   );
-};
-
-export default InfoPageCard;
+}

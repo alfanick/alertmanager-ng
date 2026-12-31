@@ -1,90 +1,40 @@
-module Views.NavBar.Views exposing (navBar)
+module Views.NavBar.Views exposing (navBar, section)
 
--- Modified by Alertmanager NG for delivery navigation.
+-- Modified by Alertmanager NG to share one header across both UIs and delivery.
 
-import Html exposing (Html, a, div, header, li, nav, text, ul)
-import Html.Attributes exposing (class, href, style, title)
+import Html exposing (Html)
+import Html.Attributes exposing (attribute)
 import Types exposing (Route(..))
-import Views.NavBar.Types exposing (Tab, alertsTab, noneTab, settingsTab, silencesTab, statusTab, tabs)
 
 
 navBar : Route -> Html msg
-navBar currentRoute =
-    header
-        [ class "navbar navbar-expand-md navbar-light bg-light mb-5 pt-3 pb-3"
-        , style "border-bottom" "1px solid rgba(0, 0, 0, .125)"
-        ]
-        [ nav [ class "container" ]
-            [ a [ class "navbar-brand", href "#" ] [ text "Alertmanager NG" ]
-            , ul [ class "navbar-nav" ] (navBarItems currentRoute)
-            , case currentRoute of
-                SilenceFormEditRoute _ ->
-                    text ""
-
-                SilenceFormNewRoute _ ->
-                    text ""
-
-                _ ->
-                    div [ class "form-inline ml-auto" ]
-                        [ a
-                            [ class "btn btn-outline-info"
-                            , href "#/silences/new"
-                            ]
-                            [ text "New Silence" ]
-                        ]
-            ]
-        ]
+navBar route =
+    Html.node "ng-header" [ attribute "section" (section route) ] []
 
 
-navBarItems : Route -> List (Html msg)
-navBarItems currentRoute =
-    List.map (navBarItem currentRoute) tabs
-        ++ [ li [ class "nav-item" ] [ a [ class "nav-link", href "ng/delivery", Html.Attributes.target "_self" ] [ text "Delivery" ] ] ]
-
-
-navBarItem : Route -> Tab -> Html msg
-navBarItem currentRoute tab =
-    li [ class <| "nav-item" ++ isActive currentRoute tab ]
-        [ a [ class "nav-link", href tab.link, title tab.name ]
-            [ text tab.name ]
-        ]
-
-
-isActive : Route -> Tab -> String
-isActive currentRoute tab =
-    if routeToTab currentRoute == tab then
-        " active"
-
-    else
-        ""
-
-
-routeToTab : Route -> Tab
-routeToTab currentRoute =
-    case currentRoute of
-        AlertsRoute _ ->
-            alertsTab
-
-        NotFoundRoute ->
-            noneTab
-
-        SilenceFormEditRoute _ ->
-            silencesTab
-
-        SilenceFormNewRoute _ ->
-            silencesTab
-
-        SilenceListRoute _ ->
-            silencesTab
-
-        SilenceViewRoute _ ->
-            silencesTab
+section : Route -> String
+section route =
+    case route of
+        SettingsRoute ->
+            "settings"
 
         StatusRoute ->
-            statusTab
+            "status"
 
-        TopLevelRoute ->
-            noneTab
+        SilenceListRoute _ ->
+            "silences"
 
-        SettingsRoute ->
-            settingsTab
+        SilenceFormNewRoute _ ->
+            "silences"
+
+        SilenceFormEditRoute _ ->
+            "silences"
+
+        SilenceViewRoute _ ->
+            "silences"
+
+        NotFoundRoute ->
+            "missing"
+
+        _ ->
+            "alerts"

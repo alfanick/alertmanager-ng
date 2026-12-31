@@ -20,6 +20,17 @@ NG is an independent Apache-2.0 distribution of [Prometheus Alertmanager](https:
 | Critical alerts | Track emergency receipts or request an explicit acknowledgement from a private link. |
 | Visibility | Open **Delivery**, query the normal metrics endpoint or use `amtool delivery status`. |
 
+## Operator view
+
+Search alert groups, expand an instance and select **Source** to open its query. In **Settings**, choose System, Light or Dark and optionally set your Grafana URL and Prometheus data source UID. [Server defaults and cached snapshots](ng/grafana.md) are optional. The screenshots use synthetic alerts.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="ng/site/screenshots/alerts-dark.png">
+  <img src="ng/site/screenshots/alerts-light.png" alt="Four alert groups with severity, threshold readings and Grafana charts">
+</picture>
+
+[Light screenshot](ng/site/screenshots/alerts-light.png) · [Dark screenshot](ng/site/screenshots/alerts-dark.png)
+
 ## Quickstart
 
 1. [Download and verify](ng/verification.md) the Linux binaries or multi-platform image. Releases include amd64 and arm64 binaries, Docker archives, SPDX inventories, source, signatures and an image manifest.

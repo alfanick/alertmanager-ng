@@ -1,3 +1,6 @@
+-- Modified by Alertmanager NG to associate previews with the requested matchers.
+
+
 module Views.SilenceForm.Types exposing
     ( Model
     , SilenceForm
@@ -71,7 +74,7 @@ type SilenceFormMsg
     = UpdateField SilenceFormFieldMsg
     | CreateSilence
     | PreviewSilence
-    | AlertGroupsPreview (ApiData (List GettableAlert))
+    | AlertGroupsPreview (List Utils.Filter.Matcher) (ApiData (List GettableAlert))
     | SetActiveAlert (Maybe String)
     | FetchSilence String
     | NewSilenceFromMatchersAndComment String Utils.Filter.SilenceFormGetParams

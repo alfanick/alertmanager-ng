@@ -472,7 +472,12 @@ func (a *App) setup() error {
 		}
 		a.onStop("NG delivery journal", journal.Close)
 	}
+	grafana, err := ng.NewGrafana(opts.NGGrafanaConfigFile)
+	if err != nil {
+		return fmt.Errorf("NG Grafana: %w", err)
+	}
 	r = &reloader{
+		ngSourceURL:                 grafana.SourceURL,
 		ngStore:                     journal,
 		ngBaseURL:                   strings.TrimSuffix(opts.NGAckBaseURL, "/"),
 		alerts:                      alerts,
@@ -533,6 +538,7 @@ func (a *App) setup() error {
 	if err := ng.Register(mux, reg, routePrefix, opts.NGAckBaseURL, opts.NGAdminTokenFile, journal); err != nil {
 		return fmt.Errorf("NG endpoints: %w", err)
 	}
+	grafana.Register(mux, routePrefix, alerts)
 
 	newServer := func() *http.Server {
 		protocols := new(http.Protocols)

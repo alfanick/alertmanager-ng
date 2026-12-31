@@ -1,4 +1,5 @@
 // Copyright The Prometheus Authors
+// Modified by Alertmanager NG to test the shared asset routes.
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -22,8 +23,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/common/route"
 	"github.com/stretchr/testify/require"
+
+	"github.com/prometheus/alertmanager/ng"
 )
 
 func TestSelectEncoding(t *testing.T) {
@@ -61,7 +65,11 @@ func TestSelectEncoding(t *testing.T) {
 
 func fetchIndexAndAssets(t *testing.T, router *route.Router, urlPath string) {
 	t.Helper()
-	res := fetchWithEncoding(router, urlPath, encNone)
+	// Both web apps use the same assets served beside the upstream router.
+	mux := http.NewServeMux()
+	mux.Handle("/", router)
+	require.NoError(t, ng.Register(mux, prometheus.NewRegistry(), strings.TrimSuffix(urlPath, "/ui/"), "", "", nil))
+	res := fetchWithEncoding(mux, urlPath, encNone)
 	require.Equal(t, http.StatusOK, res.Code)
 
 	re := regexp.MustCompile(`(?:src|href)="([^"]+)"`)
@@ -71,7 +79,7 @@ func fetchIndexAndAssets(t *testing.T, router *route.Router, urlPath string) {
 	for _, match := range matches {
 		assetPath := path.Join(urlPath, match[1])
 		t.Run(assetPath, func(t *testing.T) {
-			res := fetchWithEncoding(router, assetPath, encNone)
+			res := fetchWithEncoding(mux, assetPath, encNone)
 			require.Equal(t, http.StatusOK, res.Code)
 		})
 	}
@@ -170,7 +178,7 @@ func walkMantineFiles(t *testing.T) map[string][]encoding {
 	return walkFiles(t, mantineFS, "/ui/")
 }
 
-func fetchWithEncoding(router *route.Router, urlPath string, encoding encoding) *httptest.ResponseRecorder {
+func fetchWithEncoding(router http.Handler, urlPath string, encoding encoding) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodGet, urlPath, nil)
 	switch encoding {
 	case encGzip:

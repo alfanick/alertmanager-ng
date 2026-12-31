@@ -6,7 +6,6 @@ module Utils.Views exposing
     , labelButton
     , linkifyText
     , loading
-    , tab
     , validatedField
     , validatedTextareaField
     )
@@ -17,25 +16,6 @@ import Html.Events exposing (onBlur, onCheck, onClick, onInput)
 import Utils.FormValidation exposing (ValidatedField, ValidationState(..))
 import Utils.String
 import Utils.Types as Types
-
-
-tab : tab -> tab -> (tab -> msg) -> List (Html msg) -> Html msg
-tab tab_ currentTab msg content =
-    li [ class "nav-item" ]
-        [ if tab_ == currentTab then
-            span [ class "nav-link active" ] content
-
-          else
-            button
-                [ style "background" "transparent"
-                , style "font" "inherit"
-                , style "cursor" "pointer"
-                , style "outline" "none"
-                , class "nav-link"
-                , onClick (msg tab_)
-                ]
-                content
-        ]
 
 
 labelButton : Maybe msg -> String -> Html msg
@@ -69,7 +49,7 @@ linkifyText str =
         (\result ->
             case result of
                 Ok link ->
-                    a [ href link, target "_blank" ] [ text link ]
+                    a [ href link, target "_blank", rel "noopener noreferrer" ] [ text link ]
 
                 Err txt ->
                     text txt
@@ -85,14 +65,20 @@ checkbox name status msg =
         ]
 
 
+fieldId : String -> String
+fieldId name =
+    "input-" ++ String.join "-" (String.words name)
+
+
 validatedField : (List (Attribute msg) -> List (Html msg) -> Html msg) -> String -> String -> (String -> msg) -> msg -> ValidatedField -> Html msg
 validatedField htmlField labelText classes inputMsg blurMsg field =
     case field.validationState of
         Valid ->
             div [ class <| "d-flex flex-column form-group has-success " ++ classes ]
-                [ label [] [ strong [] [ text labelText ] ]
+                [ label [ for (fieldId labelText) ] [ strong [] [ text labelText ] ]
                 , htmlField
-                    [ value field.value
+                    [ id (fieldId labelText)
+                    , value field.value
                     , onInput inputMsg
                     , onBlur blurMsg
                     , class "form-control form-control-success"
@@ -102,9 +88,10 @@ validatedField htmlField labelText classes inputMsg blurMsg field =
 
         Initial ->
             div [ class <| "d-flex flex-column form-group " ++ classes ]
-                [ label [] [ strong [] [ text labelText ] ]
+                [ label [ for (fieldId labelText) ] [ strong [] [ text labelText ] ]
                 , htmlField
-                    [ value field.value
+                    [ id (fieldId labelText)
+                    , value field.value
                     , onInput inputMsg
                     , onBlur blurMsg
                     , class "form-control"
@@ -114,9 +101,10 @@ validatedField htmlField labelText classes inputMsg blurMsg field =
 
         Invalid error_ ->
             div [ class <| "d-flex flex-column form-group has-danger " ++ classes ]
-                [ label [] [ strong [] [ text labelText ] ]
+                [ label [ for (fieldId labelText) ] [ strong [] [ text labelText ] ]
                 , htmlField
-                    [ value field.value
+                    [ id (fieldId labelText)
+                    , value field.value
                     , onInput inputMsg
                     , onBlur blurMsg
                     , class "form-control form-control-danger"
@@ -137,9 +125,10 @@ validatedTextareaField labelText classes inputMsg blurMsg field =
     case field.validationState of
         Valid ->
             div [ class <| "d-flex flex-column form-group has-success " ++ classes ]
-                [ label [] [ strong [] [ text labelText ] ]
+                [ label [ for (fieldId labelText) ] [ strong [] [ text labelText ] ]
                 , textarea
-                    [ value field.value
+                    [ id (fieldId labelText)
+                    , value field.value
                     , onInput inputMsg
                     , onBlur blurMsg
                     , class "form-control form-control-success"
@@ -151,9 +140,10 @@ validatedTextareaField labelText classes inputMsg blurMsg field =
 
         Initial ->
             div [ class <| "d-flex flex-column form-group " ++ classes ]
-                [ label [] [ strong [] [ text labelText ] ]
+                [ label [ for (fieldId labelText) ] [ strong [] [ text labelText ] ]
                 , textarea
-                    [ value field.value
+                    [ id (fieldId labelText)
+                    , value field.value
                     , onInput inputMsg
                     , onBlur blurMsg
                     , class "form-control"
@@ -165,9 +155,10 @@ validatedTextareaField labelText classes inputMsg blurMsg field =
 
         Invalid error_ ->
             div [ class <| "d-flex flex-column form-group has-danger " ++ classes ]
-                [ label [] [ strong [] [ text labelText ] ]
+                [ label [ for (fieldId labelText) ] [ strong [] [ text labelText ] ]
                 , textarea
-                    [ value field.value
+                    [ id (fieldId labelText)
+                    , value field.value
                     , onInput inputMsg
                     , onBlur blurMsg
                     , class "form-control form-control-danger"

@@ -1,7 +1,7 @@
 module Views.ReceiverBar.Views exposing (view)
 
-import Html exposing (Html, div, input, li, text)
-import Html.Attributes exposing (class, id, style, tabindex, value)
+import Html exposing (Html, button, div, input, li, text)
+import Html.Attributes exposing (attribute, class, classList, id, style, value)
 import Html.Events exposing (onBlur, onClick, onInput, onMouseEnter, onMouseLeave)
 import Utils.Keyboard exposing (keys, onKeyDown)
 import Utils.List
@@ -29,16 +29,15 @@ viewResult maybeRegex receivers =
     in
     li
         [ class "nav-item ml-auto"
-        , tabindex 1
         , style "position" "relative"
         , style "outline" "none"
         ]
-        [ div
+        [ button
             [ onClick EditReceivers
-            , class "mt-1 mr-4"
+            , class "btn ng-receiver"
             , style "cursor" "pointer"
             ]
-            [ text ("Receiver: " ++ Maybe.withDefault "All" unescapedReceiver) ]
+            [ text (Maybe.withDefault "All receivers" unescapedReceiver ++ " ▾") ]
         ]
 
 
@@ -72,7 +71,7 @@ viewDropdown { matches, fieldText, selectedReceiver } =
                 Noop
     in
     li
-        [ class "nav-item ml-auto mr-4 autocomplete-menu show"
+        [ class "nav-item ml-auto autocomplete-menu show"
         , onMouseEnter (ResultsHovered True)
         , onMouseLeave (ResultsHovered False)
         , style "position" "relative"
@@ -80,11 +79,11 @@ viewDropdown { matches, fieldText, selectedReceiver } =
         ]
         [ input
             [ id "receiver-field"
+            , attribute "aria-label" "Filter receivers"
             , value fieldText
             , onBlur BlurReceiverField
             , onInput UpdateReceiver
             , onKeyDown keyDown
-            , class "mr-4"
             , style "display" "block"
             , style "width" "100%"
             ]
@@ -97,15 +96,8 @@ viewDropdown { matches, fieldText, selectedReceiver } =
 
 receiverField : Maybe Receiver -> Receiver -> Html Msg
 receiverField selected receiver =
-    let
-        attrs =
-            if selected == Just receiver then
-                [ class "dropdown-item active" ]
-
-            else
-                [ class "dropdown-item"
-                , style "cursor" "pointer"
-                , onClick (FilterByReceiver receiver.regex)
-                ]
-    in
-    div attrs [ text receiver.name ]
+    button
+        [ classList [ ( "dropdown-item", True ), ( "active", selected == Just receiver ) ]
+        , onClick (FilterByReceiver receiver.regex)
+        ]
+        [ text receiver.name ]

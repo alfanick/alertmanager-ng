@@ -90,7 +90,7 @@ func TestWebRegistration(t *testing.T) {
 	require.Len(t, metrics, 1)
 	require.Equal(t, "alertmanager_ng_build_info", metrics[0].GetName())
 	require.Equal(t, http.StatusNotFound, serve(mux, "GET", "/ng/api/status", "").Code)
-	for _, path := range []string{"delivery", "ack", "delivery.js", "api/status"} {
+	for _, path := range []string{"delivery", "ack", "delivery.js", "delivery.css", "assets/icons/bell.svg", "assets/tokens.css", "assets/appearance.js", "assets/shell.js", "assets/shell.css", "api/status"} {
 		w := serve(mux, "GET", "/prefix/ng/"+path, "")
 		require.Equal(t, http.StatusOK, w.Code)
 		require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
@@ -98,11 +98,16 @@ func TestWebRegistration(t *testing.T) {
 		require.Equal(t, "nosniff", w.Header().Get("X-Content-Type-Options"))
 		require.Equal(t, "same-origin", w.Header().Get("Cross-Origin-Resource-Policy"))
 		require.Contains(t, w.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'")
+		require.NotContains(t, w.Header().Get("Content-Security-Policy"), "unsafe-inline")
+		require.NotEmpty(t, w.Body.Bytes())
 		require.NotContains(t, w.Body.String(), operatorToken)
 		require.NotContains(t, w.Body.String(), "@VERSION@")
 		if path == "api/status" {
 			require.JSONEq(t, `{"receivers":[],"history":[],"pending_notifications":0,"pending_acknowledgements":0}`, w.Body.String())
 		}
+	}
+	for _, path := range []string{"assets/", "assets/icons/", "assets/unknown.css", "assets/delivery.js"} {
+		require.Equal(t, http.StatusNotFound, serve(mux, "GET", "/prefix/ng/"+path, "").Code)
 	}
 	body := fmt.Sprintf(`{"token":%q}`, base64.RawURLEncoding.EncodeToString(make([]byte, 32)))
 	w := serve(mux, "POST", "/prefix/ng/api/preview", body, "Content-Type", "application/json", "Origin", privateOrigin)

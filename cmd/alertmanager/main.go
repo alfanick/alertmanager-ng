@@ -86,6 +86,7 @@ func run() int {
 
 		ackBaseURL      = kingpin.Flag("ng.ack-base-url", "HTTPS base URL without /ng/ack, including any external route prefix.").String()
 		adminToken      = kingpin.Flag("ng.admin-token-file", "Private file containing the amtool delivery recovery token. Recovery is disabled when omitted.").String()
+		grafanaConfig   = kingpin.Flag("ng.grafana-config-file", "Optional Grafana Explore defaults and cached alert graph configuration.").String()
 		clusterBindAddr = kingpin.Flag("cluster.listen-address", "Listen address for cluster. Set to empty string to disable HA mode.").
 				Default(app.DefaultClusterAddr).String()
 		clusterAdvertiseAddr   = kingpin.Flag("cluster.advertise-address", "Explicit address to advertise in cluster.").String()
@@ -180,7 +181,9 @@ func run() int {
 	}()
 
 	opts := app.Options{
-		NGAckBaseURL: *ackBaseURL, NGAdminTokenFile: *adminToken,
+		NGAckBaseURL:                *ackBaseURL,
+		NGAdminTokenFile:            *adminToken,
+		NGGrafanaConfigFile:         *grafanaConfig,
 		ConfigFile:                  *configFile,
 		DataDir:                     *dataDir,
 		Retention:                   *retention,

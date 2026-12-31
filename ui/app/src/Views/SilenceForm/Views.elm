@@ -1,9 +1,13 @@
+-- Modified by Alertmanager NG for the silence editor and matching alerts.
+
+
 module Views.SilenceForm.Views exposing (view)
 
 import Data.GettableAlert exposing (GettableAlert)
-import Html exposing (Html, button, div, h1, i, input, label, small, strong, text)
-import Html.Attributes exposing (class, placeholder, style, value)
-import Html.Events exposing (onClick, onInput)
+import Html exposing (Html, button, div, h2, h3, i, input, label, p, section, small, strong, text)
+import Html.Attributes exposing (attribute, class, placeholder, style, value)
+import Html.Events exposing (on, onClick, onInput)
+import Json.Decode as Decode
 import Utils.DateTimePicker.Views exposing (viewDateTimePicker)
 import Utils.Filter exposing (SilenceFormGetParams)
 import Utils.FormValidation exposing (ValidatedField, ValidationState(..))
@@ -19,34 +23,45 @@ import Views.SilenceForm.Types exposing (Model, SilenceForm, SilenceFormFieldMsg
 view : Maybe String -> SilenceFormGetParams -> String -> Model -> Html SilenceFormMsg
 view maybeId silenceFormGetParams defaultCreator { form, filterBar, filterBarValid, annotationsValid, silenceId, alerts, activeAlertId } =
     let
-        ( title, resetClick ) =
+        resetClick =
             case maybeId of
                 Just silenceId_ ->
-                    ( "Edit Silence", FetchSilence silenceId_ )
+                    FetchSilence silenceId_
 
                 Nothing ->
-                    ( "New Silence", NewSilenceFromMatchersAndComment defaultCreator silenceFormGetParams )
+                    NewSilenceFromMatchersAndComment defaultCreator silenceFormGetParams
     in
-    div []
-        [ h1 [] [ text title ]
-        , timeInput form.startsAt form.endsAt form.duration
-        , matchersInput filterBarValid filterBar
-        , validatedField input
-            "Creator (Optional)"
-            inputSectionPadding
-            (UpdateCreatedBy >> UpdateField)
-            (Noop |> UpdateField)
-            form.createdBy
-        , validatedTextareaField
-            "Comment (Optional)"
-            inputSectionPadding
-            (UpdateComment >> UpdateField)
-            (Noop |> UpdateField)
-            form.comment
-        , annotationsInput annotationsValid form
-        , div [ class inputSectionPadding ]
-            [ informationBlock activeAlertId silenceId alerts
+    div [ class "silence-split" ]
+        [ div [ class "silence-panel silence-editor" ]
+            [ matchersInput filterBarValid filterBar
+            , timeInput form.startsAt form.endsAt form.duration
+            , validatedField input
+                "Created by (optional)"
+                ""
+                (UpdateCreatedBy >> UpdateField)
+                (Noop |> UpdateField)
+                form.createdBy
+            , validatedTextareaField
+                "Comment (optional)"
+                ""
+                (UpdateComment >> UpdateField)
+                (Noop |> UpdateField)
+                form.comment
+            , annotationsInput annotationsValid form
+            , case silenceId of
+                Utils.Types.Failure error ->
+                    Utils.Views.error error
+
+                Utils.Types.Loading ->
+                    loading
+
+                _ ->
+                    text ""
             , silenceActionButtons maybeId resetClick
+            ]
+        , section [ class "silence-panel silence-preview", attribute "aria-live" "polite" ]
+            [ h2 [] [ text "Matching alerts" ]
+            , informationBlock activeAlertId alerts
             ]
         , dateTimePickerDialog form
         ]
@@ -55,30 +70,48 @@ view maybeId silenceFormGetParams defaultCreator { form, filterBar, filterBarVal
 dateTimePickerDialog : SilenceForm -> Html SilenceFormMsg
 dateTimePickerDialog form =
     if form.viewDateTimePicker then
-        div []
-            [ div [ class "modal fade show", style "display" "block" ]
+        let
+            close =
+                UpdateField CloseDateTimePicker
+
+            escape key =
+                if key == "Escape" then
+                    Decode.succeed close
+
+                else
+                    Decode.fail "Not the Escape key"
+        in
+        div [ class "silence-picker" ]
+            [ div
+                [ class "modal fade show"
+                , style "display" "block"
+                , attribute "role" "dialog"
+                , attribute "aria-modal" "true"
+                , attribute "aria-labelledby" "silence-picker-title"
+                , on "keydown" (Decode.field "key" Decode.string |> Decode.andThen escape)
+                ]
                 [ div [ class "modal-dialog modal-dialog-centered" ]
                     [ div [ class "modal-content" ]
                         [ div [ class "modal-header" ]
-                            [ button
-                                [ class "close ml-auto"
-                                , onClick (CloseDateTimePicker |> UpdateField)
+                            [ h3 [ Html.Attributes.id "silence-picker-title" ] [ text "Date and time (UTC)" ]
+                            , button
+                                [ class "close"
+                                , onClick close
+                                , attribute "aria-label" "Close"
+                                , Html.Attributes.id "silence-picker-close"
                                 ]
-                                [ text "x" ]
+                                [ text "×" ]
                             ]
                         , div [ class "modal-body" ]
                             [ viewDateTimePicker form.dateTimePicker |> Html.map UpdateDateTimePicker ]
                         , div [ class "modal-footer" ]
-                            [ button
-                                [ class "ml-2 btn btn-outline-success mr-auto"
-                                , onClick (CloseDateTimePicker |> UpdateField)
-                                ]
+                            [ button [ class "btn btn-outline-info", onClick close ]
                                 [ text "Cancel" ]
                             , button
-                                [ class "ml-2 btn btn-primary"
+                                [ class "btn btn-primary"
                                 , onClick (UpdateTimesFromPicker |> UpdateField)
                                 ]
-                                [ text "Set Date/Time" ]
+                                [ text "Set date and time" ]
                             ]
                         ]
                     ]
@@ -87,53 +120,55 @@ dateTimePickerDialog form =
             ]
 
     else
-        div [ style "clip" "rect(0,0,0,0)", style "position" "fixed" ]
-            [ div [ class "modal fade" ] []
-            , div [ class "modal-backdrop fade" ] []
-            ]
-
-
-inputSectionPadding : String
-inputSectionPadding =
-    "mt-5"
+        text ""
 
 
 timeInput : ValidatedField -> ValidatedField -> ValidatedField -> Html SilenceFormMsg
 timeInput startsAt endsAt duration =
-    div [ class <| "row " ++ inputSectionPadding ]
-        [ validatedField input
-            "Start"
-            "col-lg-4 col-6"
-            (UpdateStartsAt >> UpdateField)
-            (ValidateTime |> UpdateField)
-            startsAt
-        , validatedField input
-            "Duration"
-            "col-lg-3 col-6"
-            (UpdateDuration >> UpdateField)
-            (ValidateTime |> UpdateField)
-            duration
-        , validatedField input
-            "End"
-            "col-lg-4 col-6"
-            (UpdateEndsAt >> UpdateField)
-            (ValidateTime |> UpdateField)
-            endsAt
-        , div
-            [ class "form-group col-lg-1 col-6" ]
-            [ label
-                []
-                [ text "\u{00A0}" ]
+    let
+        shortcut value_ =
+            button
+                [ class "btn btn-outline-info"
+                , onClick (UpdateField (UpdateDuration value_))
+                ]
+                [ text value_ ]
+    in
+    div [ class "silence-time" ]
+        [ div [ class "silence-dates" ]
+            [ validatedField input
+                "Starts"
+                ""
+                (UpdateStartsAt >> UpdateField)
+                (ValidateTime |> UpdateField)
+                startsAt
+            , validatedField input
+                "Ends"
+                ""
+                (UpdateEndsAt >> UpdateField)
+                (ValidateTime |> UpdateField)
+                endsAt
+            ]
+        , div [ class "silence-row" ]
+            [ small [] [ text "Use ISO 8601 dates. The calendar uses UTC." ]
             , button
-                [ class "form-control btn btn-outline-primary cursor-pointer"
+                [ class "btn btn-outline-info"
+                , Html.Attributes.id "silence-calendar"
                 , onClick (OpenDateTimePicker |> UpdateField)
                 ]
-                [ i
-                    [ class "fa fa-calendar"
-                    ]
-                    []
+                [ i [ class "fa fa-calendar", attribute "aria-hidden" "true" ] []
+                , text " Calendar"
                 ]
             ]
+        , div [ class "silence-duration" ]
+            [ validatedField input
+                "Duration"
+                ""
+                (UpdateDuration >> UpdateField)
+                (ValidateTime |> UpdateField)
+                duration
+            , div [ class "silence-actions" ] (List.map shortcut [ "30m", "1h", "2h", "6h", "1d" ])
+            ]
+        , small [] [ text "Combine weeks, days, hours, minutes or seconds, for example 1h 30m." ]
         ]
 
 
@@ -148,10 +183,9 @@ matchersInput filterBarValid filterBar =
                 _ ->
                     ""
     in
-    div [ class (inputSectionPadding ++ errorClass) ]
+    div [ class ("silence-matchers" ++ errorClass) ]
         [ label [ Html.Attributes.for "filter-bar-matcher" ]
-            [ strong [] [ text "Matchers " ]
-            , text "Alerts affected by this silence"
+            [ strong [] [ text "Matchers" ]
             ]
         , FilterBar.view { showSilenceButton = False } filterBar |> Html.map MsgForFilterBar
         , case filterBarValid of
@@ -201,17 +235,18 @@ annotationsInput annotationsValid form =
             else
                 UpdateField Noop
     in
-    div [ class inputSectionPadding ]
-        [ label []
-            [ strong [] [ text "Annotations (Optional) " ]
+    div [ class ("silence-annotations" ++ errorClass) ]
+        [ label [ Html.Attributes.for "silence-annotation" ]
+            [ strong [] [ text "Annotations (optional) " ]
             , small [ class "text-muted" ] [ text "key=value pairs" ]
             ]
-        , div [ class ("row no-gutters align-items-start" ++ errorClass) ]
+        , div [ class "row no-gutters align-items-start" ]
             (List.map viewAnnotation form.annotations
                 ++ [ div [ class "col" ]
                         [ div [ class "input-group" ]
                             [ input
                                 [ class "form-control"
+                                , Html.Attributes.id "silence-annotation"
                                 , placeholder "key=value"
                                 , value form.annotationText
                                 , onInput (UpdateAnnotationText >> UpdateField)
@@ -221,6 +256,7 @@ annotationsInput annotationsValid form =
                             , div [ class "input-group-append" ]
                                 [ button
                                     [ class "btn btn-primary"
+                                    , attribute "aria-label" "Add annotation"
                                     , onClick (AddAnnotation |> UpdateField)
                                     , Html.Attributes.disabled (not addButtonEnabled)
                                     ]
@@ -250,6 +286,7 @@ viewAnnotation annotation =
                 [ text (Tuple.first annotation ++ "=" ++ Tuple.second annotation) ]
             , button
                 [ class "btn btn-outline-danger"
+                , attribute "aria-label" ("Remove annotation " ++ Tuple.first annotation)
                 , onClick (DeleteAnnotation False annotation |> UpdateField)
                 ]
                 [ text "×" ]
@@ -257,56 +294,35 @@ viewAnnotation annotation =
         ]
 
 
-informationBlock : Maybe String -> ApiData String -> ApiData (List GettableAlert) -> Html SilenceFormMsg
-informationBlock activeAlertId silence alerts =
-    case silence of
-        Utils.Types.Success _ ->
-            text ""
-
+informationBlock : Maybe String -> ApiData (List GettableAlert) -> Html SilenceFormMsg
+informationBlock activeAlertId alerts =
+    case alerts of
         Utils.Types.Initial ->
+            p [] [ text "Add your matchers and select Preview alerts to check which alerts this silence covers." ]
+
+        _ ->
             Views.Shared.SilencePreview.view activeAlertId alerts
                 |> Html.map SetActiveAlert
-
-        Utils.Types.Failure error ->
-            Utils.Views.error error
-
-        Utils.Types.Loading ->
-            loading
 
 
 silenceActionButtons : Maybe String -> SilenceFormMsg -> Html SilenceFormMsg
 silenceActionButtons maybeId resetClick =
-    div [ class ("mb-4 " ++ inputSectionPadding) ]
-        [ previewSilenceBtn
-        , createSilenceBtn maybeId
-        , button
-            [ class "ml-2 btn btn-danger", onClick resetClick ]
+    div [ class "silence-actions silence-submit" ]
+        [ button
+            [ class "btn btn-primary"
+            , onClick CreateSilence
+            ]
+            [ text
+                (case maybeId of
+                    Just _ ->
+                        "Save changes"
+
+                    Nothing ->
+                        "Create silence"
+                )
+            ]
+        , button [ class "btn btn-outline-info", onClick PreviewSilence ]
+            [ text "Preview alerts" ]
+        , button [ class "btn btn-link", onClick resetClick ]
             [ text "Reset" ]
         ]
-
-
-createSilenceBtn : Maybe String -> Html SilenceFormMsg
-createSilenceBtn maybeId =
-    let
-        btnTxt =
-            case maybeId of
-                Just _ ->
-                    "Update"
-
-                Nothing ->
-                    "Create"
-    in
-    button
-        [ class "ml-2 btn btn-primary"
-        , onClick CreateSilence
-        ]
-        [ text btnTxt ]
-
-
-previewSilenceBtn : Html SilenceFormMsg
-previewSilenceBtn =
-    button
-        [ class "btn btn-outline-success"
-        , onClick PreviewSilence
-        ]
-        [ text "Preview Alerts" ]
