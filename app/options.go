@@ -68,6 +68,7 @@ type Options struct {
 	// NG endpoints share the configured web server.
 	NGAckBaseURL        string
 	NGAdminTokenFile    string
+	NGAckTokenFile      string
 	NGGrafanaConfigFile string
 
 	// Web server.

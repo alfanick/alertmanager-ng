@@ -42,6 +42,7 @@ var assets embed.FS
 type journal interface {
 	Snapshot(context.Context) (chain.Status, error)
 	Acknowledge(context.Context, string) (bool, error)
+	AcknowledgeAlert(context.Context, uint64) (int, error)
 	Preview(context.Context, string) (int, error)
 	Recover(context.Context, string) error
 }
@@ -50,10 +51,11 @@ type server struct {
 	store  journal
 	origin string
 	admin  string
+	device string
 }
 
 // Register adds the NG surface alongside the upstream HTTP API.
-func Register(mux *http.ServeMux, reg prometheus.Registerer, prefix, baseURL, tokenFile string, store *chain.Store) error {
+func Register(mux *http.ServeMux, reg prometheus.Registerer, prefix, baseURL, tokenFile, ackTokenFile string, store *chain.Store) error {
 	s := server{}
 	if store != nil {
 		s.store = store
@@ -77,18 +79,15 @@ func Register(mux *http.ServeMux, reg prometheus.Registerer, prefix, baseURL, to
 		}
 		s.origin = "https://" + host
 	}
-	if tokenFile != "" {
-		b, err := os.ReadFile(tokenFile)
-		if err != nil {
-			return fmt.Errorf("read recovery token: %w", err)
-		}
-		s.admin = strings.TrimSpace(string(b))
-		if strings.ContainsAny(s.admin, "\r\n") {
-			return errors.New("recovery token must be one line")
-		}
-		if len(s.admin) < 32 {
-			return errors.New("recovery token must be at least 32 characters")
-		}
+	var err error
+	if s.admin, err = readToken("recovery", tokenFile); err != nil {
+		return err
+	}
+	if s.device, err = readToken("acknowledgement", ackTokenFile); err != nil {
+		return err
+	}
+	if s.admin != "" && s.admin == s.device {
+		return errors.New("recovery and acknowledgement tokens must differ")
 	}
 	labels := prometheus.Labels{"version": strings.TrimSpace(build), "upstream_version": strings.TrimPrefix(strings.Fields(upstream)[0], "v")}
 	gauge := prometheus.NewGauge(prometheus.GaugeOpts{Name: "alertmanager_ng_build_info", Help: "Alertmanager NG release and upstream versions.", ConstLabels: labels})
@@ -99,6 +98,30 @@ func Register(mux *http.ServeMux, reg prometheus.Registerer, prefix, baseURL, to
 	base := strings.TrimSuffix(prefix, "/") + "/ng"
 	mux.Handle(base+"/", http.StripPrefix(base, s))
 	return nil
+}
+
+func readToken(purpose, file string) (string, error) {
+	if file == "" {
+		return "", nil
+	}
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return "", fmt.Errorf("read %s token: %w", purpose, err)
+	}
+	token := strings.TrimSpace(string(b))
+	if strings.ContainsAny(token, "\r\n") {
+		return "", fmt.Errorf("%s token must be one line", purpose)
+	}
+	if len(token) < 32 {
+		return "", fmt.Errorf("%s token must be at least 32 characters", purpose)
+	}
+	return token, nil
+}
+
+// authorized accepts exactly one matching credential and no browser requests.
+func authorized(r *http.Request, header, token string) bool {
+	got := r.Header.Values(header)
+	return token != "" && len(r.Header.Values("Origin")) == 0 && len(got) == 1 && subtle.ConstantTimeCompare([]byte(token), []byte(got[0])) == 1
 }
 
 func (s server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -137,8 +160,9 @@ func (s server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var in struct {
-			Token    string
-			Receiver string
+			Token       string
+			Receiver    string
+			Fingerprint string
 		}
 		body := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 		body.DisallowUnknownFields()
@@ -148,11 +172,11 @@ func (s server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		switch r.URL.Path {
 		case "/api/recover":
-			if s.admin == "" || len(r.Header.Values("Origin")) != 0 || len(r.Header.Values("X-NG-Recovery")) != 1 || subtle.ConstantTimeCompare([]byte(s.admin), []byte(r.Header.Get("X-NG-Recovery"))) != 1 {
+			if !authorized(r, "X-NG-Recovery", s.admin) {
 				http.Error(w, "Recovery requires a configured operator token", http.StatusForbidden)
 				return
 			}
-			if in.Receiver == "" || in.Token != "" {
+			if in.Receiver == "" || in.Token != "" || in.Fingerprint != "" {
 				http.Error(w, "Expected a receiver name", http.StatusBadRequest)
 				return
 			}
@@ -162,13 +186,26 @@ func (s server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			result = map[string]bool{"recovered": err == nil}
+		case "/api/ack-alert":
+			if !authorized(r, "X-NG-Acknowledge", s.device) {
+				http.Error(w, "Acknowledgement requires a configured device token", http.StatusForbidden)
+				return
+			}
+			id, e := strconv.ParseUint(in.Fingerprint, 16, 64)
+			if e != nil || len(in.Fingerprint) != 16 || in.Token != "" || in.Receiver != "" {
+				http.Error(w, "Expected an alert fingerprint", http.StatusBadRequest)
+				return
+			}
+			var n int
+			n, err = s.store.AcknowledgeAlert(r.Context(), id)
+			result = map[string]int{"acknowledged": n}
 		case "/api/preview", "/api/ack":
 			if s.origin == "" || len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != s.origin {
 				http.Error(w, "Invalid origin", http.StatusForbidden)
 				return
 			}
 			raw, e := base64.RawURLEncoding.Strict().DecodeString(in.Token)
-			if e != nil || len(raw) != 32 || len(in.Token) != 43 || in.Receiver != "" {
+			if e != nil || len(raw) != 32 || len(in.Token) != 43 || in.Receiver != "" || in.Fingerprint != "" {
 				http.Error(w, "Invalid link", http.StatusBadRequest)
 				return
 			}

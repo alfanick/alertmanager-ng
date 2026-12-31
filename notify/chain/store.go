@@ -208,6 +208,29 @@ func (s *Store) Acknowledge(ctx context.Context, token string) (bool, error) {
 	return n > 0 && err == nil, err
 }
 
+// AcknowledgeAlert confirms the live occurrences of one alert in every chain that
+// has delivered it. The caller must have authorized the request.
+func (s *Store) AcknowledgeAlert(ctx context.Context, fingerprint uint64) (int, error) {
+	var n int64
+	now := s.now()
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		res, e := tx.Exec(`UPDATE occurrence SET acked=1,pending=0 WHERE resolved=0 AND resolving=0
+      AND acked=0 AND requires_ack=1 AND sent!=0 AND id GLOB ?`, fmt.Sprintf("*:%016x:*", fingerprint))
+		if e != nil {
+			return e
+		}
+		n, e = res.RowsAffected()
+		if e != nil || n == 0 {
+			return e
+		}
+		return record(tx, now, "", "", "acknowledged", "", int(n))
+	})
+	if err != nil {
+		return 0, err
+	}
+	return int(n), nil
+}
+
 // Recover clears a destination block on an explicit operator request.
 func (s *Store) Recover(ctx context.Context, receiver string) error {
 	release, err := s.lock(ctx, "receiver:"+receiver)

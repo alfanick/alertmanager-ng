@@ -11,7 +11,7 @@ Use an authenticated [GitHub CLI](https://cli.github.com/), Bash, GnuPG, jq, GNU
 ```bash
 set -euo pipefail
 repo=alfanick/alertmanager-ng
-tag=v0.3.0
+tag=v0.4.0
 key=793B63AC8A7483AC549D54EC4ABE3EF80D4B4F33
 cd "$(mktemp -d)"
 echo "Verification directory: $PWD"
