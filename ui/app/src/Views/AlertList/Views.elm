@@ -16,6 +16,7 @@ import Utils.Filter exposing (Filter)
 import Utils.Types exposing (ApiData)
 import Utils.Views
 import Views.AlertList.AlertView as AlertView
+import Views.AlertList.Groups as Groups
 import Views.AlertList.Types exposing (AlertListMsg(..), Model, Tab(..))
 import Views.FilterBar.Views as FilterBar
 import Views.GroupBar.Views as GroupBar
@@ -120,7 +121,7 @@ alertGroupsView query activeId activeGroups expandAll =
             let
                 visible index group =
                     ( index
-                    , if String.isEmpty query || String.contains query (String.toLower group.receiver.name) then
+                    , if String.isEmpty query || List.any (String.toLower >> String.contains query) (group.receiver.name :: Groups.receivers group.alerts) then
                         group
 
                       else
@@ -229,6 +230,14 @@ alertGroup activeId expanded index group =
 
                     else
                         group.receiver.name
+
+                delivery =
+                    case Groups.receivers group.alerts of
+                        [] ->
+                            receiver
+
+                        names_ ->
+                            String.join " · " names_
             in
             section [ class "ng-group" ]
                 [ h3 []
@@ -281,7 +290,7 @@ alertGroup activeId expanded index group =
                                         String.fromInt count ++ " alerts"
                                     )
                                 ]
-                            , span [ class "ng-meta" ] [ i [ class "fa fa-envelope-o mr-2" ] [], text receiver ]
+                            , span [ class "ng-meta" ] [ i [ class "fa fa-envelope-o mr-2" ] [], text delivery ]
                             , titleView first
                             ]
                         ]
