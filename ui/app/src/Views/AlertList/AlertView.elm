@@ -1,20 +1,21 @@
-module Views.AlertList.AlertView exposing (addLabelMsg, view)
+module Views.AlertList.AlertView exposing (chip, labelButton, reading, view)
 
 import Data.GettableAlert exposing (GettableAlert)
 import Dict
 import Html exposing (..)
-import Html.Attributes exposing (class, href, style, title, value)
+import Html.Attributes exposing (attribute, class, href, title, value)
 import Html.Events exposing (onClick)
 import Types exposing (Msg(..))
 import Url exposing (percentEncode)
 import Utils.Filter
+import Utils.Types exposing (Labels)
 import Views.AlertList.Types exposing (AlertListMsg(..))
 import Views.FilterBar.Types as FilterBarTypes
-import Views.Shared.Alert exposing (annotation, annotationsButton, generatorUrlButton, titleView)
+import Views.Shared.Alert exposing (annotation, annotationsButton, generatorUrlButton, graph, titleView)
 import Views.SilenceForm.Parsing exposing (newSilenceFromAlertLabels)
 
 
-view : List ( String, String ) -> Maybe String -> GettableAlert -> Html Msg
+view : Labels -> Maybe String -> GettableAlert -> Html Msg
 view labels maybeActiveId alert =
     let
         -- remove the grouping labels, and bring the alertname to front
@@ -25,68 +26,50 @@ view labels maybeActiveId alert =
                 |> List.partition (Tuple.first >> (==) "alertname")
                 |> (\( a, b ) -> a ++ b)
     in
-    li
-        [ -- speedup rendering in Chrome, because list-group-item className
-          -- creates a new layer in the rendering engine
-          style "position" "static"
-        , class "align-items-start list-group-item border-0 p-0 mb-4"
-        ]
-        [ div
-            [ class "w-100 mb-2 d-flex align-items-start" ]
-            [ titleView alert
-            , if Dict.size alert.annotations > 0 then
-                annotationsButton maybeActiveId alert
-                    |> Html.map (\msg -> MsgForAlertList (SetActive msg))
-
-              else
-                text ""
-            , case alert.generatorURL of
-                Just url ->
-                    generatorUrlButton url
-
-                Nothing ->
-                    text ""
-            , silenceButton alert
+    li [ class "ng-alert" ]
+        [ div [ class "ng-group-top" ]
+            [ h4 [] [ text (Dict.get "instance" alert.labels |> Maybe.withDefault (Dict.get "alertname" alert.labels |> Maybe.withDefault "Alert")) ]
+            , titleView alert
+            , Maybe.map chip (Dict.get "severity" alert.labels) |> Maybe.withDefault (text "")
             , inhibitedIcon alert
             , mutedIcon alert
+            ]
+        , div [ class "ng-row" ]
+            [ span [ class "ng-description" ] [ text (Maybe.withDefault "" (Dict.get "summary" alert.annotations)), reading alert ]
+            , graph False alert
+            ]
+        , div [ class "ng-labels" ] (List.map labelButton ungroupedLabels)
+        , div [ class "ng-alert-actions" ]
+            [ if Dict.isEmpty alert.annotations then
+                text ""
+
+              else
+                annotationsButton maybeActiveId alert |> Html.map (\msg -> MsgForAlertList (SetActive msg))
+            , generatorUrlButton alert
             , linkButton alert
+            , silenceButton alert
             ]
         , if maybeActiveId == Just alert.fingerprint then
-            table [ class "table w-100 mb-1" ] (List.map annotation <| Dict.toList alert.annotations)
+            table [ class "table ng-annotations" ] [ tbody [] (List.map annotation (Dict.toList alert.annotations)) ]
 
           else
             text ""
-        , div [] (List.map labelButton ungroupedLabels)
         ]
+
+
+chip : String -> Html msg
+chip severity =
+    span [ class "ng-chip", attribute "data-severity" (String.toLower severity) ] [ text severity ]
 
 
 labelButton : ( String, String ) -> Html Msg
 labelButton ( key, val ) =
-    div
-        [ class "btn-group mr-2 mb-2" ]
-        [ span
-            [ class "btn btn-sm border-right-0 text-muted"
-
-            -- have to reset bootstrap button styles to make the text selectable
-            , style "user-select" "initial"
-
-            -- have to reset bootstrap button styles to make the text selectable
-            , style "-moz-user-select" "initial"
-
-            -- have to reset bootstrap button styles to make the text selectable
-            , style "-webkit-user-select" "initial"
-
-            -- have to reset bootstrap button styles to make the text selectable
-            , style "border-color" "#ccc"
-            ]
-            [ text (key ++ "=\"" ++ val ++ "\"") ]
-        , button
-            [ class "btn btn-sm bg-light btn-outline-secondary"
-            , onClick (addLabelMsg ( key, val ))
-            , title "Filter by this label"
-            ]
-            [ text "+" ]
+    button
+        [ class "ng-label"
+        , onClick (addLabelMsg ( key, val ))
+        , title "Filter by this label"
         ]
+        [ text (key ++ "="), b [] [ text val ], span [] [ text " +" ] ]
 
 
 addLabelMsg : ( String, String ) -> Msg
@@ -166,6 +149,24 @@ mutedIcon alert =
                 ]
                 [ i [ class "fa fa-bell-slash mr-2" ] []
                 , text "Muted"
+                ]
+
+        Nothing ->
+            text ""
+
+
+reading : GettableAlert -> Html msg
+reading alert =
+    case Dict.get "value" alert.annotations of
+        Just current ->
+            span [ class "ng-reading" ]
+                [ text current
+                , case Dict.get "threshold" alert.annotations of
+                    Just threshold ->
+                        span [ class "ng-meta" ] [ text (" / " ++ threshold) ]
+
+                    Nothing ->
+                        text ""
                 ]
 
         Nothing ->

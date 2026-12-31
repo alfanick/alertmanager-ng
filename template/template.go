@@ -49,6 +49,8 @@ type Template struct {
 	html *tmplhtml.Template
 
 	ExternalURL *url.URL
+	// SourceURL optionally supplies a display link without changing the generator in webhook payloads.
+	SourceURL func(*alert.Alert) string
 }
 
 // Option is generic modifier of the text and html templates used by a Template.
@@ -557,6 +559,7 @@ type Alert struct {
 	StartsAt     time.Time `json:"startsAt"`
 	EndsAt       time.Time `json:"endsAt"`
 	GeneratorURL string    `json:"generatorURL"`
+	SourceURL    string    `json:"-" yaml:"-"`
 	Fingerprint  string    `json:"fingerprint"`
 }
 
@@ -603,7 +606,7 @@ func (t *Template) Data(recv string, groupLabels, routeLabels model.LabelSet, no
 
 	// The call to alert.Alert is necessary to correctly resolve the internal
 	// representation to the user representation.
-	for _, a := range typedAlerts {
+	for i, a := range typedAlerts {
 		alrt := Alert{
 			Status:       string(a.Status()),
 			Labels:       make(KV, len(a.Labels)),
@@ -612,6 +615,9 @@ func (t *Template) Data(recv string, groupLabels, routeLabels model.LabelSet, no
 			EndsAt:       a.EndsAt,
 			GeneratorURL: a.GeneratorURL,
 			Fingerprint:  a.Fingerprint().String(),
+		}
+		if t.SourceURL != nil {
+			alrt.SourceURL = t.SourceURL(alerts[i])
 		}
 		for k, v := range a.Labels {
 			alrt.Labels[string(k)] = string(v)

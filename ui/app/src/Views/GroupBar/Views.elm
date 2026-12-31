@@ -1,7 +1,7 @@
 module Views.GroupBar.Views exposing (view)
 
 import Html exposing (Html, a, button, div, input, small, text)
-import Html.Attributes exposing (class, disabled, id, style, value)
+import Html.Attributes exposing (attribute, class, disabled, id, style, value)
 import Html.Events exposing (onBlur, onClick, onFocus, onInput, onMouseEnter, onMouseLeave)
 import Set
 import Utils.Keyboard exposing (keys, onKeyDown, onKeyUp)
@@ -131,6 +131,7 @@ textInputField isDisabled { fieldText, matches, maybeSelectedMatch, fields, back
     div [ class "input-group" ]
         [ input
             [ id "group-by-field"
+            , attribute "aria-label" "Group by label"
             , class "form-control"
             , value fieldText
             , onKeyDown keyDown

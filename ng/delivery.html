@@ -1,17 +1,107 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Delivery · Alertmanager NG</title>
-<style>
-:root{color-scheme:light dark;--fg:#182c34;--bg:#f2f6f6;--paper:white;--muted:#485f66;--line:#dce3e4;--accent:#00665e;--hot:#b43c13}
-@media(prefers-color-scheme:dark){:root{--fg:#f4f9fa;--bg:#10191f;--paper:#18262f;--muted:#a7bdc6;--line:#324853;--accent:#65e5cd;--hot:#ffac89}}
-*{box-sizing:border-box}body{background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif;margin:0}header{display:flex;gap:16px;align-items:center;padding:16px max(5%,calc((100% - 1100px)/2));background:#112d34;color:#fff}header a{color:#76efcc;margin-left:auto}header small{color:#bbd3d9}main{width:min(90%,1100px);margin:48px auto}h1,h2{line-height:1.2;letter-spacing:-.035em}h2{font-size:21px;margin-top:36px}#ack{max-width:560px;margin:10vh auto;padding:32px;background:var(--paper);border-top:5px solid var(--accent)}button{background:#00665e;border:none;border-radius:6px;color:white;font:inherit;font-weight:600;padding:10px 20px;cursor:pointer}button:disabled{opacity:.6}p,small{color:var(--muted)}article,.scroll{background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow:auto}.totals{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}article{padding:20px 24px}b{display:block;font-size:32px;color:var(--accent)}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;text-align:left}td,th{border-bottom:1px solid var(--line);padding:13px}th{color:var(--muted)}.warn{color:var(--hot)}[hidden]{display:none}
-</style><script defer src="delivery.js"></script></head>
-<body><header><strong>Alertmanager NG</strong><small>v@VERSION@</small><a href="../">Alerts</a></header>
-<main><noscript>Enable JavaScript to view delivery details.</noscript>
-<section id="ack" hidden><small>NOTIFICATION RECEIPT</small><h1>Confirm acknowledgement</h1>
-<p id="review" role="status">Checking the alarms in this notification…</p>
-<button id="confirm" hidden>Acknowledge</button></section>
-<section id="dashboard" hidden><h1>Notification delivery</h1><p id="updated" role="status">Loading the delivery journal…</p>
-<div class="totals"><article><small>Awaiting delivery</small><b id="pending">—</b></article><article><small>Awaiting acknowledgement</small><b id="unack">—</b></article><article><small>Receivers in cooldown</small><b id="cool">—</b></article></div>
-<h2>Receivers</h2><div class="scroll"><table><thead><tr><th>Destination</th><th>State</th><th>Failures</th><th>Last success</th><th>Next retry</th><th>Reason</th></tr></thead><tbody id="receivers"></tbody></table></div>
-<h2>Recent activity</h2><div class="scroll"><table><thead><tr><th>Time</th><th>Chain</th><th>Receiver</th><th>Event</th><th>Reason</th><th>Alarms</th></tr></thead><tbody id="events"></tbody></table></div>
-<p>Up to 100 recent events. Times are displayed in your local timezone.</p></section></main></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Delivery · Alertmanager NG</title>
+  <script src="assets/appearance.js"></script>
+  <link rel="icon" href="assets/icons/bell.svg">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/shell.css">
+  <link rel="stylesheet" href="delivery.css">
+  <script defer src="delivery.js"></script>
+  <script defer src="assets/shell.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <ng-header section="delivery" base=".."></ng-header>
+  <main id="main" tabindex="-1">
+    <noscript>Enable JavaScript to view delivery details or confirm a notification.</noscript>
+    <section id="ack" class="panel" hidden>
+      <div class="row">
+        <img id="receipt-icon" src="assets/icons/receipt.svg" width="60" height="60" alt="">
+        <span class="kicker" id="receipt-label">Notification receipt</span>
+      </div>
+      <div role="status" aria-atomic="true">
+        <h1 id="receipt-title" tabindex="-1">Checking the link…</h1>
+        <p id="review"></p>
+        <p class="note" id="detail"></p>
+      </div>
+      <div class="buttons">
+        <button id="confirm" class="primary" type="button" hidden>Acknowledge</button>
+        <button id="retry" class="primary" type="button" hidden>Try again</button>
+        <a id="view-delivery" class="button primary" href="delivery" hidden>View delivery →</a>
+        <a class="button" href="../#/alerts">View alerts →</a>
+      </div>
+    </section>
+    <section id="dashboard" hidden>
+      <div class="hero">
+        <img src="assets/icons/delivery.svg" width="104" height="104" alt="">
+        <div>
+          <p class="kicker">Alertmanager NG</p>
+          <h1>Delivery</h1>
+          <p>Track notifications, receiver health and outstanding acknowledgements.</p>
+        </div>
+        <button id="refresh" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 14-3l3 4M3 14l3 4a8.5 8.5 0 0 0 14-3"/>
+          </svg>
+          Refresh
+        </button>
+      </div>
+      <div class="panel" id="unavailable" hidden>
+        <h2 id="problem"></h2>
+        <p class="note" id="explanation"></p>
+        <a id="view-status" href="../ui/#/status" hidden>View status →</a>
+      </div>
+      <div id="journal" hidden>
+        <section class="totals" aria-label="Delivery totals">
+          <div class="panel">
+            <h2><img src="assets/icons/delivery.svg" width="36" height="36" alt="">Awaiting delivery</h2>
+            <strong id="pending"></strong>
+            <p class="note" id="pending-note"></p>
+          </div>
+          <div class="panel">
+            <h2><img src="assets/icons/receipt.svg" width="36" height="36" alt="">Awaiting acknowledgement</h2>
+            <strong id="unack"></strong>
+            <p class="note" id="unack-note"></p>
+          </div>
+          <div class="panel">
+            <h2><img src="assets/icons/clock.svg" width="36" height="36" alt="">Unavailable receivers</h2>
+            <strong id="cool"></strong>
+            <p class="note" id="cool-note"></p>
+          </div>
+        </section>
+        <section>
+          <div class="heading">
+            <h2 id="receivers-title">Receivers</h2>
+            <span class="meta" id="destinations"></span>
+          </div>
+          <table aria-labelledby="receivers-title">
+            <thead>
+              <tr><th>Destination</th><th>State</th><th>Failures</th><th>Last success</th><th>Next retry</th><th>Reason</th></tr>
+            </thead>
+            <tbody id="receivers"></tbody>
+          </table>
+        </section>
+        <section>
+          <div class="heading">
+            <h2 id="activity-title">Recent activity</h2>
+            <select id="history-filter" aria-label="Filter by receiver"><option value="">All receivers</option></select>
+          </div>
+          <table aria-labelledby="activity-title">
+            <thead>
+              <tr><th>Time</th><th>Chain</th><th>Receiver</th><th>Event</th><th>Reason</th><th>Alerts</th></tr>
+            </thead>
+            <tbody id="events"></tbody>
+          </table>
+          <p class="note">Up to 100 events, newest first. Times are shown in <span id="timezone">your local time zone</span>.</p>
+        </section>
+      </div>
+      <p class="meta" id="updated" role="status">Loading the delivery journal…</p>
+      <p class="meta">Alertmanager NG v@VERSION@</p>
+    </section>
+  </main>
+</body>
+</html>

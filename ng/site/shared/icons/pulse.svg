@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 64 64" role="img">
+  <title>Status</title>
+  <rect x="1" y="1" width="62" height="62" rx="16" fill="#54243d"/>
+  <path d="M1 34V17A16 16 0 0 1 17 1h30a16 16 0 0 1 16 16v9L43 37Q22 48 1 34Z" fill="#883851"/>
+  <g stroke-linecap="round" stroke-linejoin="round" stroke-width="3.1" stroke="#fff7e2" fill="none">
+
+    <rect x="11" y="14" width="42" height="31" rx="5" fill="#54243d"/>
+    <path d="M17 31h7l4-10 7 17 4-9h8" stroke="#f49c8d"/><path d="M24 51h16" stroke="#ffda7c"/>
+  </g>
+</svg>

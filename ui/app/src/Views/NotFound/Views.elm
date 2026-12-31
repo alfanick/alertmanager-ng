@@ -1,11 +1,10 @@
 module Views.NotFound.Views exposing (view)
 
-import Html exposing (Html, div, h1, text)
+import Html exposing (Html, a, text)
+import Html.Attributes exposing (href)
 import Types exposing (Msg)
 
 
 view : Html Msg
 view =
-    div []
-        [ h1 [] [ text "not found" ]
-        ]
+    a [ href "#/silences" ] [ text "View silences" ]

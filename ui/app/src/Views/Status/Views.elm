@@ -23,8 +23,7 @@ view { statusInfo } =
 viewStatusInfo : AlertmanagerStatus -> Html Types.Msg
 viewStatusInfo status =
     div []
-        [ h1 [] [ text "Status" ]
-        , div [ class "form-group row" ]
+        [ div [ class "form-group row" ]
             [ b [ class "col-sm-2" ] [ text "Uptime:" ]
             , div [ class "col-sm-10" ] [ text <| timeToString status.uptime ]
             ]
@@ -38,7 +37,7 @@ viewConfig : String -> Html Types.Msg
 viewConfig config =
     div []
         [ h2 [] [ text "Config" ]
-        , pre [ class "p-4", style "background" "#f7f7f9", style "font-family" "monospace" ]
+        , pre [ class "p-4", style "background" "var(--tint)", style "font-family" "monospace" ]
             [ code []
                 [ text config
                 ]

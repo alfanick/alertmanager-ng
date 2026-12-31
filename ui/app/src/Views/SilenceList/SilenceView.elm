@@ -1,15 +1,18 @@
-module Views.SilenceList.SilenceView exposing (editButton, view)
+-- Modified by Alertmanager NG for the silence cards and shared detail actions.
+
+
+module Views.SilenceList.SilenceView exposing (actions, confirmation, stateBadge, view)
 
 import Data.GettableSilence exposing (GettableSilence)
 import Data.Matcher exposing (Matcher)
 import Data.SilenceStatus exposing (State(..))
 import Dict
-import Html exposing (Html, a, button, div, li, span, text)
-import Html.Attributes exposing (class, href, style)
+import Html exposing (Html, a, button, div, h2, li, p, span, text)
+import Html.Attributes exposing (attribute, class, href)
 import Html.Events exposing (onClick)
-import Time exposing (Posix)
+import Silences.Types exposing (stateToString)
 import Types exposing (Msg(..))
-import Utils.Date
+import Utils.Date exposing (dateTimeFormat)
 import Utils.Filter
 import Utils.List
 import Utils.Views
@@ -21,163 +24,146 @@ import Views.SilenceList.Types exposing (SilenceListMsg(..))
 
 view : Bool -> GettableSilence -> Html Msg
 view showConfirmationDialog silence =
-    li
-        [ -- speedup rendering in Chrome, because list-group-item className
-          -- creates a new layer in the rendering engine
-          style "position" "static"
-        , class "align-items-start list-group-item border-0 p-0 mb-4"
-        ]
-        [ div [ class "w-100 mb-2 d-flex align-items-start" ]
-            [ case silence.status.state of
-                Active ->
-                    dateView "Ends" silence.endsAt
+    let
+        annotations =
+            Maybe.withDefault Dict.empty silence.annotations
 
-                Pending ->
-                    dateView "Starts" silence.startsAt
+        title =
+            if String.isEmpty (String.trim silence.comment) then
+                silence.id
 
-                Expired ->
-                    dateView "Expired" silence.endsAt
-            , detailsButton silence.id
-            , editButton silence
-            , deleteButton silence
+            else
+                silence.comment
+    in
+    li [ class "silence-panel" ]
+        [ div [ class "silence-row" ]
+            [ stateBadge silence.status.state
+            , span [ class "silence-meta" ]
+                [ text
+                    (case silence.status.state of
+                        Active ->
+                            "Ends " ++ dateTimeFormat silence.endsAt
+
+                        Pending ->
+                            "Starts " ++ dateTimeFormat silence.startsAt
+
+                        Expired ->
+                            "Expired " ++ dateTimeFormat silence.endsAt
+                    )
+                ]
             ]
-        , div [ class "d-flex align-items-center" ]
-            [ span [ class "mr-2" ] [ text "Matchers:" ]
-            , div [ class "" ] (List.map matcherButton silence.matchers)
+        , h2 []
+            [ a [ href ("#/silences/" ++ silence.id) ]
+                [ text title, span [ attribute "aria-hidden" "true" ] [ text " →" ] ]
             ]
-        , case silence.annotations of
-            Just annotations ->
-                if Dict.isEmpty annotations then
+        , div [ class "silence-tags" ] (List.map matcherButton silence.matchers)
+        , if Dict.isEmpty annotations then
+            text ""
+
+          else
+            div [ class "silence-tags" ]
+                (span [] [ text "Annotations" ] :: List.map Utils.Views.annotationButton (Dict.toList annotations))
+        , div [ class "silence-row silence-footer" ]
+            [ div [ class "silence-meta" ]
+                [ if String.isEmpty silence.createdBy then
                     text ""
 
-                else
-                    div [ class "d-flex align-items-center" ]
-                        [ span [ class "mr-2" ] [ text "Annotations:" ]
-                        , div [ class "" ] (List.map Utils.Views.annotationButton (Dict.toList annotations))
-                        ]
-
-            Nothing ->
-                text ""
-        , Dialog.view
-            (if showConfirmationDialog then
-                Just (confirmSilenceDeleteView silence False)
-
-             else
-                Nothing
-            )
-        ]
-
-
-confirmSilenceDeleteView : GettableSilence -> Bool -> Dialog.Config Msg
-confirmSilenceDeleteView silence refresh =
-    { onClose = MsgForSilenceList Views.SilenceList.Types.FetchSilences
-    , title = "Expire Silence"
-    , body = text "Are you sure you want to expire this silence?"
-    , footer =
-        button
-            [ class "btn btn-primary"
-            , onClick (MsgForSilenceList (Views.SilenceList.Types.DestroySilence silence refresh))
+                  else
+                    span [] [ text silence.createdBy ]
+                , span [] [ text (dateTimeFormat silence.startsAt ++ " – " ++ dateTimeFormat silence.endsAt) ]
+                ]
+            , actions silence (MsgForSilenceList (ConfirmDestroySilence silence))
             ]
-            [ text "Confirm" ]
-    }
+        , if showConfirmationDialog then
+            confirmation silence False (MsgForSilenceList FetchSilences)
+
+          else
+            text ""
+        ]
 
 
-dateView : String -> Posix -> Html Msg
-dateView string time =
-    span
-        [ class "text-muted align-self-center mr-2"
-        ]
-        [ text (string ++ " " ++ Utils.Date.dateTimeFormat time)
-        ]
+stateBadge : State -> Html Msg
+stateBadge state =
+    span [ class ("silence-state silence-" ++ stateToString state) ] [ text (stateToString state) ]
+
+
+confirmation : GettableSilence -> Bool -> Msg -> Html Msg
+confirmation silence refresh close =
+    let
+        pending =
+            silence.status.state == Pending
+    in
+    Dialog.view <|
+        Just
+            { onClose = close
+            , title =
+                if pending then
+                    "Delete this silence?"
+
+                else
+                    "Expire this silence?"
+            , body =
+                div []
+                    [ p [] [ text silence.comment ]
+                    , p [ class "silence-meta" ] [ text silence.id ]
+                    , text
+                        (if pending then
+                            "This scheduled silence will no longer take effect."
+
+                         else
+                            "Matching alerts can send notifications again when the silence expires."
+                        )
+                    ]
+            , footer =
+                button
+                    [ class "btn btn-danger"
+                    , onClick (MsgForSilenceList (DestroySilence silence refresh))
+                    ]
+                    [ text
+                        (if pending then
+                            "Delete silence"
+
+                         else
+                            "Expire silence"
+                        )
+                    ]
+            }
 
 
 matcherButton : Matcher -> Html Msg
 matcherButton matcher =
     let
-        isEqual =
-            case matcher.isEqual of
-                Nothing ->
-                    True
-
-                Just value ->
-                    value
-
-        op =
-            if not matcher.isRegex && isEqual then
-                Utils.Filter.Eq
-
-            else if not matcher.isRegex && not isEqual then
-                Utils.Filter.NotEq
-
-            else if matcher.isRegex && isEqual then
-                Utils.Filter.RegexMatch
-
-            else
-                Utils.Filter.NotRegexMatch
-
         msg =
-            FilterBarTypes.AddFilterMatcher False
-                { key = matcher.name
-                , op = op
-                , value = matcher.value
-                }
+            FilterBarTypes.AddFilterMatcher False (Utils.Filter.fromApiMatcher matcher)
                 |> MsgForFilterBar
                 |> MsgForSilenceList
     in
     Utils.Views.labelButton (Just msg) (Utils.List.mstring matcher)
 
 
-editButton : GettableSilence -> Html Msg
-editButton silence =
-    let
-        editUrl =
-            String.join "/" [ "#/silences", silence.id, "edit" ]
-
-        default =
-            a [ class "btn btn-outline-info border-0", href editUrl ]
-                [ text "Edit"
-                ]
-    in
-    case silence.status.state of
-        -- If the silence is expired, do not edit it, but instead create a new
-        -- one with the old matchers
-        Expired ->
-            a
-                [ class "btn btn-outline-info border-0"
-                , href (newSilenceFromMatchersAndComment silence.matchers silence.comment)
-                ]
-                [ text "Recreate"
+actions : GettableSilence -> Msg -> Html Msg
+actions silence requestConfirmation =
+    div [ class "silence-actions" ]
+        (case silence.status.state of
+            Expired ->
+                [ a
+                    [ class "btn btn-outline-info"
+                    , href (newSilenceFromMatchersAndComment silence.matchers silence.comment)
+                    ]
+                    [ text "Recreate" ]
                 ]
 
-        _ ->
-            default
+            state ->
+                [ a [ class "btn btn-outline-info", href ("#/silences/" ++ silence.id ++ "/edit") ]
+                    [ text "Edit" ]
+                , button [ class "btn btn-outline-danger", onClick requestConfirmation ]
+                    [ text
+                        (if state == Pending then
+                            "Delete"
 
-
-deleteButton : GettableSilence -> Html Msg
-deleteButton silence =
-    case silence.status.state of
-        Expired ->
-            text ""
-
-        Active ->
-            button
-                [ class "btn btn-outline-danger border-0"
-                , onClick (MsgForSilenceList (ConfirmDestroySilence silence))
+                         else
+                            "Expire"
+                        )
+                    ]
                 ]
-                [ text "Expire"
-                ]
-
-        Pending ->
-            button
-                [ class "btn btn-outline-danger border-0"
-                , onClick (MsgForSilenceList (ConfirmDestroySilence silence))
-                ]
-                [ text "Delete"
-                ]
-
-
-detailsButton : String -> Html Msg
-detailsButton id =
-    a [ class "btn btn-outline-info border-0", href ("#/silences/" ++ id) ]
-        [ text "View"
-        ]
+        )

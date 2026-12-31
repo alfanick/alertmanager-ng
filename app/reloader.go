@@ -24,6 +24,7 @@ import (
 
 	"github.com/prometheus/common/model"
 
+	"github.com/prometheus/alertmanager/alert"
 	"github.com/prometheus/alertmanager/api"
 	"github.com/prometheus/alertmanager/cluster"
 	"github.com/prometheus/alertmanager/config"
@@ -62,6 +63,7 @@ type reloader struct {
 	notificationLog   notify.NotificationLog
 	ngStore           *chain.Store
 	ngBaseURL         string
+	ngSourceURL       func(*alert.Alert) string
 	peer              *cluster.Peer
 	pipelineBuilder   *notify.PipelineBuilder
 	silencer          *silence.Silencer
@@ -107,6 +109,7 @@ func (r *reloader) reload(conf *config.Config) error {
 		return fmt.Errorf("failed to parse templates: %w", err)
 	}
 	tmpl.ExternalURL = r.externalURL
+	tmpl.SourceURL = r.ngSourceURL
 
 	// Build the routing tree and record which receivers are used.
 	routes := dispatch.NewRoute(conf.Route, nil)

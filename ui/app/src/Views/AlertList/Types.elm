@@ -22,6 +22,7 @@ type AlertListMsg
     | MsgForReceiverBar ReceiverBar.Msg
     | MsgForFilterBar FilterBar.Msg
     | MsgForGroupBar GroupBar.Msg
+    | ToggleActive Bool
     | ToggleSilenced Bool
     | ToggleInhibited Bool
     | ToggleMuted Bool

@@ -20,6 +20,8 @@ class Page(HTMLParser):
 
 
 Page().feed((site / "index.html").read_text())
+assert {"start", "retry", "verify", "release", "digest", "limit", "bars", "example"} <= ids
+assert {"images.json", "signing-key.asc", "SHA256SUMS", "SHA256SUMS.asc"} <= set(references)
 for ref in references:
     if ref.startswith("#"):
         assert ref[1:] in ids, ref
@@ -27,6 +29,9 @@ for ref in references:
         assert Path(ref.split("/blob/main/")[1]).is_file(), ref
     elif not ref.startswith("https://") and ref not in ("./", "signing-key.asc", "images.json", "SHA256SUMS", "SHA256SUMS.asc"):
         assert (site / ref).is_file(), ref
-assert (site / "social.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-for js in ("ng/site/demo.js", "ng/delivery.js"):
+for image in ("social.png", "screenshots/alerts-light.png", "screenshots/alerts-dark.png"):
+    assert (site / image).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", image
+for js in ("ng/site/demo.js", "ng/delivery.js", *sorted((site / "shared").glob("*.js"))):
     subprocess.run(["node", "--check", js], check=True)
+
+subprocess.run(["node", "--test", "ui/app/tests/js/grafana.test.mjs"], check=True)

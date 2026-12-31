@@ -1,3 +1,5 @@
+// Modified by Alertmanager NG to use the distribution version and shared UI assets.
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import react from '@vitejs/plugin-react';
@@ -12,6 +14,11 @@ const licenseFile = path.resolve(
 
 export default defineConfig({
   base: './',
+  define: {
+    'import.meta.env.NG_VERSION': JSON.stringify(
+      readFileSync(path.resolve(import.meta.dirname, '../../ng/VERSION'), 'utf8').trim()
+    ),
+  },
   // Kept in sync with `compilerOptions.paths` in tsconfig.json, which only
   // teaches tsc about these.
   resolve: {
@@ -60,6 +67,9 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      '/ng/assets': {
+        target: 'http://127.0.0.1:9093',
+      },
       '/api': {
         target: 'http://127.0.0.1:9093',
       },

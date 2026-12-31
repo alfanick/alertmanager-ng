@@ -1,7 +1,7 @@
 module Views.FilterBar.Views exposing (view)
 
 import Html exposing (Html, a, button, div, i, input, small, text)
-import Html.Attributes exposing (class, disabled, href, id, spellcheck, style, value)
+import Html.Attributes exposing (attribute, class, disabled, href, id, placeholder, spellcheck, style, value)
 import Html.Events exposing (onClick, onInput)
 import Utils.Filter exposing (Matcher, convertFilterMatcher)
 import Utils.Keyboard exposing (onKeyDown, onKeyUp)
@@ -112,18 +112,20 @@ view { showSilenceButton } { matchers, matcherText, backspacePressed } =
         (viewMatchers matchers
             ++ [ div
                     [ class ("col " ++ className)
-                    , style "min-width"
-                        (if showSilenceButton then
-                            "300px"
-
-                         else
-                            "200px"
-                        )
+                    , style "min-width" "min(100%, 220px)"
                     ]
                     [ div [ class "row no-gutters align-content-stretch" ]
                         [ div [ class "col input-group" ]
                             [ input
                                 [ id "filter-bar-matcher"
+                                , placeholder
+                                    (if showSilenceButton then
+                                        "Search alerts or add a label matcher…"
+
+                                     else
+                                        "Add a label matcher…"
+                                    )
+                                , attribute "aria-label" "Label matcher"
                                 , class "form-control"
 
                                 -- Setting spellcheck=false on an input element will disable smartquotes in iOS.
@@ -136,10 +138,10 @@ view { showSilenceButton } { matchers, matcherText, backspacePressed } =
                                 []
                             , div
                                 [ class "input-group-append" ]
-                                [ button [ class "btn btn-primary", disabled isDisabled, onClickAttr ] [ text "+" ] ]
+                                [ button [ class "btn btn-primary", attribute "aria-label" "Add matcher", disabled isDisabled, onClickAttr ] [ text "+" ] ]
                             ]
-                        , if showSilenceButton then
-                            div [ class "col col-auto ml-2" ]
+                        , if showSilenceButton && not (List.isEmpty matchers) then
+                            div [ class "col col-auto ng-match-silence" ]
                                 [ div [ class "input-group" ]
                                     [ a
                                         [ class "btn btn-outline-info"

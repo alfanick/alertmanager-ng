@@ -1,3 +1,4 @@
+// Modified by Alertmanager NG for the distribution and cluster details.
 import { Suspense } from 'react';
 
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
@@ -42,12 +43,16 @@ describe('StatusPage', () => {
     );
 
     expect(await screen.findByText('1.2.3')).toBeInTheDocument();
+    expect(screen.getByText('Alertmanager NG').closest('tr')).toHaveTextContent(
+      import.meta.env.NG_VERSION
+    );
+    expect(screen.getByText('Journal disabled in cluster mode')).toBeInTheDocument();
     expect(screen.getByText('abc123')).toBeInTheDocument();
     expect(screen.getByText('main')).toBeInTheDocument();
     expect(screen.getByText('builder')).toBeInTheDocument();
     expect(screen.getByText('2026-01-02')).toBeInTheDocument();
     expect(screen.getByText('go1.26')).toBeInTheDocument();
-    expect(screen.getByText('Start Time')).toBeInTheDocument();
+    expect(screen.getByText('Start time')).toBeInTheDocument();
     expect(screen.queryByText('Uptime')).not.toBeInTheDocument();
     expect(screen.getByText('2026-01-02T03:04:05.000Z')).toBeInTheDocument();
     expect(screen.getByText('test-cluster')).toBeInTheDocument();
@@ -55,7 +60,7 @@ describe('StatusPage', () => {
     expect(screen.getByText('node-a')).toBeInTheDocument();
     expect(screen.getByText('10.0.0.1:9094')).toBeInTheDocument();
 
-    const peerCountRow = screen.getByText('Number of Peers').closest('tr');
+    const peerCountRow = screen.getByText('Number of peers').closest('tr');
     expect(peerCountRow).not.toBeNull();
     expect(within(peerCountRow!).getByText('1')).toBeInTheDocument();
   });

@@ -66,8 +66,9 @@ type Options struct {
 	DispatchStartDelay          time.Duration
 
 	// NG endpoints share the configured web server.
-	NGAckBaseURL     string
-	NGAdminTokenFile string
+	NGAckBaseURL        string
+	NGAdminTokenFile    string
+	NGGrafanaConfigFile string
 
 	// Web server.
 	WebConfig                  *web.FlagConfig

@@ -1,14 +1,14 @@
 // Copyright The Alertmanager NG Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package ng serves read-only delivery diagnostics and scoped confirmation links.
+// Package ng serves Alertmanager NG assets, diagnostics and scoped confirmation links.
 package ng
 
 import (
 	"context"
 	"crypto/subtle"
 	"database/sql"
-	_ "embed"
+	"embed"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"strconv"
 	"strings"
 
@@ -35,8 +36,8 @@ var upstream string
 //go:embed delivery.html
 var page string
 
-//go:embed delivery.js
-var script string
+//go:embed delivery.js delivery.css site/shared
+var assets embed.FS
 
 type journal interface {
 	Snapshot(context.Context) (chain.Status, error)
@@ -105,16 +106,19 @@ func (s server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 	if r.Method == http.MethodGet {
 		switch r.URL.Path {
 		case "/ack", "/delivery":
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = io.WriteString(w, strings.ReplaceAll(page, "@VERSION@", html.EscapeString(strings.TrimSpace(build))))
 			return
-		case "/delivery.js":
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			_, _ = io.WriteString(w, script)
+		case "/delivery.js", "/delivery.css":
+			serveAsset(w, r, r.URL.Path[1:])
+			return
+		}
+		if name, ok := strings.CutPrefix(r.URL.Path, "/assets/"); ok {
+			serveAsset(w, r, "site/shared/"+name)
 			return
 		}
 	}
@@ -191,4 +195,19 @@ func (s server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(result)
+}
+
+func serveAsset(w http.ResponseWriter, r *http.Request, name string) {
+	kind := map[string]string{
+		".css": "text/css; charset=utf-8",
+		".js":  "text/javascript; charset=utf-8",
+		".svg": "image/svg+xml",
+	}[path.Ext(name)]
+	data, err := assets.ReadFile(name)
+	if kind == "" || err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", kind)
+	_, _ = w.Write(data)
 }
