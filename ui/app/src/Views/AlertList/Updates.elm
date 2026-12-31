@@ -11,6 +11,7 @@ import Types exposing (Msg(..))
 import Utils.Filter exposing (Filter)
 import Utils.List
 import Utils.Types exposing (ApiData(..))
+import Views.AlertList.Groups as Groups
 import Views.AlertList.Types exposing (AlertListMsg(..), Model, Tab(..))
 import Views.FilterBar.Updates as FilterBar
 import Views.GroupBar.Updates as GroupBar
@@ -28,7 +29,15 @@ update msg ({ groupBar, alerts, filterBar, receiverBar, alertGroups } as model) 
     in
     case msg of
         AlertGroupsFetched listOfAlertGroups ->
-            ( { model | alertGroups = listOfAlertGroups }
+            ( { model
+                | alertGroups =
+                    case listOfAlertGroups of
+                        Success groups ->
+                            Success (Groups.merge groups)
+
+                        other ->
+                            other
+              }
             , Cmd.none
             )
 
